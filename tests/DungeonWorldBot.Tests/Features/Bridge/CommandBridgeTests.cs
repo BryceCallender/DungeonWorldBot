@@ -165,6 +165,22 @@ public sealed class CommandBridgeTests : IDisposable
     }
 
     [Fact]
+    public async Task Suggest_SeesTheOtherOptionsPicked_LikeWhichNpcRolls()
+    {
+        await AddDruidAsync();
+        await using (var context = _db.CreateContext())
+        {
+            context.Npcs.Add(new Npc { Name = "Grub", CurrentHP = 6, MaxHP = 6, Loyalty = 1 });
+            await context.SaveChangesAsync();
+        }
+
+        var result = await SendAsync("npc roll", new() { ["name"] = "Grub", ["with"] = "loy" }, CommandRequestKind.Suggest, "with");
+
+        Assert.Null(result.Error);
+        Assert.Equal("Loyalty", Assert.Single(result.Reply!.Suggestions).Value);
+    }
+
+    [Fact]
     public void Catalog_OffersEveryCommand_WithWhatEachTakes()
     {
         using var scope = _provider.CreateScope();

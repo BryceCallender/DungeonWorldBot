@@ -5,6 +5,7 @@ using DungeonWorldBot.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OneOf;
 using Remora.Commands.Results;
 using Remora.Commands.Services;
 using Remora.Commands.Tokenization;
@@ -95,19 +96,21 @@ public class CommandBridge(
     /// </summary>
     public async Task<BridgeResult> SuggestAsync(CommandRequest request, CancellationToken ct)
     {
-        if (await AsPlayerAsync(request.UserID, ct) is not { } player)
+        if (rollStats.GameChatChannelID is not { } gameChat)
             return BridgeResult.Failed(NoGameChat);
 
-        // Set before the providers are made, since some ask who's typing as they're made
-        injection.Context = new DashboardMessageContext(player.Message, player.GuildID);
+        // Set before the providers are made, since some ask who's typing as they're made. They only need to know who,
+        // so unlike a run this asks Discord nothing: suggestions are asked for as the player types.
+        injection.Context = new DashboardMessageContext(MessageFrom(gameChat, StandIn(request.UserID)), default);
         var option = catalog.Find(request.Command)?.Shape.Parameters
             .FirstOrDefault(p => p.HintName.Equals(request.Focused, StringComparison.OrdinalIgnoreCase));
         if (option?.Attributes.OfType<AutocompleteProviderAttribute>().FirstOrDefault() is not { } wanted
             || services.GetServices<IAutocompleteProvider>().FirstOrDefault(p => p.Identity == wanted.ProviderIdentity) is not { } provider)
             return BridgeResult.Failed("The bot has no suggestions for that.");
 
-        var typed = OptionsOf(request).GetValueOrDefault(option.HintName)?.FirstOrDefault() ?? string.Empty;
-        var suggested = await provider.GetSuggestionsAsync([], typed, ct);
+        var given = OptionsOf(request);
+        var typed = given.GetValueOrDefault(option.HintName)?.FirstOrDefault() ?? string.Empty;
+        var suggested = await provider.GetSuggestionsAsync(InteractionOptions(request, given, option.HintName), typed, ct);
         return new BridgeResult(null, CommandReply.Suggested(suggested
             .Select(s => new CatalogChoice(s.Name, s.Value.Value.ToString() ?? s.Name))
             .ToList()));
@@ -128,14 +131,42 @@ public class CommandBridge(
 
         // A player who isn't in Discord any more (or a made-up one, in test data) still gets a name to be called by
         var user = await users.GetUserAsync(userID, ct);
-        IUser author = user.IsSuccess ? user.Entity : new User(userID, "player", 0, default, null);
+        return new Player(MessageFrom(gameChat, user.IsSuccess ? user.Entity : StandIn(userID)), guild);
+    }
 
-        var message = new PartialMessage(
-            ID: DiscordSnowflake.New(((ulong)time.GetUtcNow().ToUnixTimeMilliseconds() - Constants.DiscordEpoch) << 22),
-            ChannelID: gameChat,
-            Author: new Optional<IUser>(author),
-            Content: string.Empty);
-        return new Player(message, guild);
+    private static IUser StandIn(Snowflake userID) => new User(userID, "player", 0, default, null);
+
+    private PartialMessage MessageFrom(Snowflake gameChat, IUser author) => new(
+        ID: DiscordSnowflake.New(((ulong)time.GetUtcNow().ToUnixTimeMilliseconds() - Constants.DiscordEpoch) << 22),
+        ChannelID: gameChat,
+        Author: new Optional<IUser>(author),
+        Content: string.Empty);
+
+    /// <summary>
+    /// The options given, laid out as Discord sends them with an autocomplete (inside the subcommand and any group,
+    /// the one being typed marked focused), for providers that look at what else was picked, like an NPC's rolls.
+    /// </summary>
+    private static IReadOnlyList<IApplicationCommandInteractionDataOption> InteractionOptions(
+        CommandRequest request, Dictionary<string, IReadOnlyList<string>> given, string focused)
+    {
+        IReadOnlyList<IApplicationCommandInteractionDataOption> options = given
+            .Select(o => new ApplicationCommandInteractionDataOption(
+                o.Key,
+                ApplicationCommandOptionType.String,
+                new Optional<OneOf<string, long, bool, Snowflake, double>>(o.Value[0]),
+                default,
+                o.Key.Equals(focused, StringComparison.OrdinalIgnoreCase) ? new Optional<bool>(true) : default))
+            .ToList<IApplicationCommandInteractionDataOption>();
+
+        // The top-level command is the interaction's own name, so only the levels under it wrap the options
+        var path = PathOf(request);
+        for (var level = path.Count - 1; level >= 1; level--)
+        {
+            var type = level == path.Count - 1 ? ApplicationCommandOptionType.SubCommand : ApplicationCommandOptionType.SubCommandGroup;
+            options = [new ApplicationCommandInteractionDataOption(path[level], type, default, new Optional<IReadOnlyList<IApplicationCommandInteractionDataOption>>(options))];
+        }
+
+        return options;
     }
 
     private static IReadOnlyList<string> PathOf(CommandRequest request) =>

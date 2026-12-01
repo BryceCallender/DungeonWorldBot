@@ -20,6 +20,20 @@ public class CommandRequestWorker(IServiceScopeFactory scopes, ILogger<CommandRe
     // Suggestions fill a dropdown as it opens, so they're looked for often
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(400);
 
+    private const string Superseded = "Asked again since.";
+
+    // Suggestions are asked for as the player types, and the dashboard only shows the latest, so an older one for the
+    // same option isn't worth looking up
+    private static Task<bool> SupersededAsync(DungeonWorldContext context, CommandRequest request) =>
+        request.Kind != CommandRequestKind.Suggest
+            ? Task.FromResult(false)
+            : context.CommandRequests.AnyAsync(r =>
+                r.ID > request.ID
+                && r.Kind == CommandRequestKind.Suggest
+                && r.UserID == request.UserID
+                && r.Command == request.Command
+                && r.Focused == request.Focused);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(Interval, time);
@@ -85,6 +99,13 @@ public class CommandRequestWorker(IServiceScopeFactory scopes, ILogger<CommandRe
         if (now - request.RequestedAt > CommandRequestRules.GiveUpAfter)
         {
             request.Error = CommandRequestRules.TooLate;
+            await context.SaveChangesAsync();
+            return;
+        }
+
+        if (await SupersededAsync(context, request))
+        {
+            request.Error = Superseded;
             await context.SaveChangesAsync();
             return;
         }

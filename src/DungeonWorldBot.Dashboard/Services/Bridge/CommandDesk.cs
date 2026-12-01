@@ -113,9 +113,10 @@ public class CommandDesk(CommandCatalogReader catalog, GameWrites writes, Dungeo
         return null;
     }
 
+    // Waiting until the bot says how it went, not just until it takes it: it marks one taken (ResolvedAt) before running it
     private Task<bool> StillWaitingAsync(DbSet<CommandRequest> requests, Snowflake user)
     {
         var since = time.GetUtcNow() - CommandRequestRules.GiveUpAfter;
-        return requests.AnyAsync(r => r.UserID == user && r.Kind == CommandRequestKind.Run && r.ResolvedAt == null && r.RequestedAt > since);
+        return requests.AnyAsync(r => r.UserID == user && r.Kind == CommandRequestKind.Run && r.Error == null && r.Reply == null && r.RequestedAt > since);
     }
 }

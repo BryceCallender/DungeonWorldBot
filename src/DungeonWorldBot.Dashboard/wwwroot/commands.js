@@ -8,6 +8,10 @@
     const askEvery = 600;
     const suggestEvery = 200;
     const typingPause = 300;
+    // A little past when the server itself says the bot didn't answer (CommandDesk), so a status that keeps failing
+    // doesn't leave the dialog waiting forever
+    const giveUpAfter = 90_000;
+    const mostFailures = 15;
 
     let menu = null;
     let current = null;
@@ -521,16 +525,22 @@
             return { done: true, error: "Couldn't reach the dashboard. Try again." };
         }
 
-        for (;;) {
+        const deadline = Date.now() + giveUpAfter;
+        let failures = 0;
+        while (Date.now() < deadline && failures < mostFailures) {
             await new Promise(r => setTimeout(r, every));
             try {
                 const response = await fetch(`api/commands/${asked.id}`, { credentials: 'same-origin', cache: 'no-store' });
                 if (response.status >= 400 && response.status < 500) return { done: true, error: "Couldn't find what the bot said." };
                 const status = response.ok ? await response.json() : null;
                 if (status?.done) return status;
+                failures = response.ok ? 0 : failures + 1;
             } catch {
-                // A hiccup (the server restarting): ask again
+                // A hiccup (the server restarting): ask again, a few times
+                failures++;
             }
         }
+
+        return { done: true, error: "Couldn't find out how it went. Check game chat before trying again." };
     }
 })();
