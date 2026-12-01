@@ -213,7 +213,20 @@ public sealed class CommandBridgeTests : IDisposable
 
         Assert.Null(Assert.Single(catalog.Commands, c => c.Path == "inventory show").Mechanic);
         Assert.Null(Assert.Single(catalog.Commands, c => c.Path == "move defy-danger").Mechanic);
-        Assert.Equal(Enum.GetValues<ClassMechanic>().Order(), catalog.Commands.Select(c => c.Mechanic).OfType<ClassMechanic>().Distinct().Order());
+        var marked = catalog.Commands.Select(c => c.Mechanic).Concat(catalog.Commands.SelectMany(c => c.Options).Select(o => o.Mechanic));
+        Assert.Equal(Enum.GetValues<ClassMechanic>().Order(), marked.OfType<ClassMechanic>().Distinct().Order());
+    }
+
+    // A move's appetite to pursue is only any use to a Barbarian, so the move sheet leaves it off for everyone else
+    [Fact]
+    public void Catalog_MarksEachMovesAppetite_ForBarbariansOnly()
+    {
+        var moves = Catalog().Commands.Where(c => c.Group == "move").ToList();
+
+        var appetites = moves.SelectMany(c => c.Options).Where(o => o.Name == "pursuing").ToList();
+        Assert.NotEmpty(appetites);
+        Assert.All(appetites, o => Assert.Equal(ClassMechanic.Appetites, o.Mechanic));
+        Assert.All(moves.SelectMany(c => c.Options).Where(o => o.Name is "bonus" or "target"), o => Assert.Null(o.Mechanic));
     }
 
     private CommandCatalog Catalog()

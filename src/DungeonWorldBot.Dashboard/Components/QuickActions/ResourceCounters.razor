@@ -1,0 +1,32 @@
+@namespace DungeonWorldBot.Dashboard.Components
+@* A character's resources in the Play panel, like a ranger's Preparation: how many they have, with − to spend one and
+   + to gain one. Each runs /resource spend or gain as them in one tap (data-run-now), then commands.js reloads the
+   panel (data-run-refresh) so the count is the bot's. *@
+<section class="quick-resources">
+    <h3 class="quick-group">Resources</h3>
+    @foreach (var resource in Resources)
+    {
+        <div class="resource-counter">
+            <div class="resource-name">
+                <b>@resource.Name</b>
+                <span class="small">@resource.Summary</span>
+            </div>
+            <button type="button" class="tool" aria-label="Spend @resource.Name" disabled="@(resource.Value <= 0)"
+                    data-run-command="resource spend" data-run-as="@RunAs" data-run-pick="@resource.Name" data-run-now data-run-refresh>−</button>
+            <strong class="resource-value">@resource.Value</strong>
+            <button type="button" class="tool" aria-label="Gain @resource.Name" disabled="@(resource.Value >= resource.Max)"
+                    data-run-command="resource gain" data-run-as="@RunAs" data-run-pick="@resource.Name" data-run-now data-run-refresh>+</button>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ResourceLine> Resources { get; set; } = [];
+
+    /// <summary>
+    /// Whose Discord ID the commands run as.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public ulong RunAs { get; set; }
+}

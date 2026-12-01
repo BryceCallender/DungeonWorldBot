@@ -43,12 +43,22 @@ else
             }
             else
             {
-                <div class="desk-grid">
-                    @foreach (var enemy in EnemySheet.Ordered(fight.Enemies))
-                    {
-                        @EnemyCard(enemy)
-                    }
-                </div>
+                var enemies = EnemySheet.Ordered(fight.Enemies).ToList();
+                <ListDetail Label="@($"Enemies in {fight.Name}")">
+                    <List>
+                        @foreach (var enemy in enemies)
+                        {
+                            <DetailLink Page="enemies" Target="@($"enemy-{enemy.ID}")" Title="@enemy.Name" Subtitle="@EnemyConditions.Describe(enemy.Condition)"
+                                        Current="enemy.CurrentHP" Max="enemy.MaxHP" Faded="enemy.Condition == EnemyCondition.Defeated" />
+                        }
+                    </List>
+                    <Details>
+                        @foreach (var enemy in enemies)
+                        {
+                            @EnemyCard(enemy)
+                        }
+                    </Details>
+                </ListDetail>
             }
         </section>
     }
@@ -64,12 +74,20 @@ else
         }
         else
         {
-            <div class="desk-grid">
-                @foreach (var monster in _monsters)
-                {
-                    @MonsterCard(monster)
-                }
-            </div>
+            <ListDetail Label="Saved monsters">
+                <List>
+                    @foreach (var monster in _monsters)
+                    {
+                        <DetailLink Page="enemies" Target="@($"monster-{monster.ID}")" Title="@monster.Name" Subtitle="@($"{monster.MaxHP} HP{(monster.Tags is { } tags ? $" · {tags}" : "")}")" />
+                    }
+                </List>
+                <Details>
+                    @foreach (var monster in _monsters)
+                    {
+                        @MonsterCard(monster)
+                    }
+                </Details>
+            </ListDetail>
         }
     </section>
 

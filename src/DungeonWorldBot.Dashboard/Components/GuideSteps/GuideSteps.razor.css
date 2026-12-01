@@ -35,6 +35,12 @@
 
 .guide-steps p { margin: 0 0 .5rem; font-size: .9rem; }
 
+/* Compact, as in the Play panel: sections under small headings rather than numbered steps in boxes, since there
+   they're kinds of moves, not things to do in order */
+.guide-steps.compact { grid-template-columns: 1fr; gap: 1rem; margin: 0; }
+.guide-steps.compact li { padding: 0; border: 0; background: none; }
+.guide-steps.compact h3::before { content: none; }
+
 .guide-commands { display: flex; flex-wrap: wrap; gap: .35rem; }
 
 .command {

@@ -1,0 +1,64 @@
+@namespace DungeonWorldBot.Dashboard.Components.Layout
+@using DungeonWorldBot.Dashboard.Models.Layout
+@inject Viewer Viewer
+@* The phone's navigation, along the bottom where a thumb reaches: the party, scenes and sessions, the Play button in the
+   middle (commands.js opens the Play sheet from data-quick-open), and More for everything else in a sheet. Hidden on
+   a computer, where the top bar has room for it all. *@
+<nav class="tabbar" aria-label="Main">
+    @foreach (var item in SiteNav.PhoneTabs.Take(PlayAfter))
+    {
+        <NavLinkItem Item="item" Path="@Path" ShowIcon />
+    }
+    <button type="button" class="tab-play" data-quick-open aria-haspopup="dialog" aria-label="Play">
+        <Icon Name="dice" />
+    </button>
+    @foreach (var item in SiteNav.PhoneTabs.Skip(PlayAfter))
+    {
+        <NavLinkItem Item="item" Path="@Path" ShowIcon />
+    }
+    <button type="button" class="@NavLinks.Active(_inMore)" data-open-dialog="site-more" aria-haspopup="dialog">
+        <Icon Name="menu" /><span>More</span>
+    </button>
+</nav>
+
+<dialog id="site-more" class="modal more-sheet" aria-labelledby="site-more-title">
+    <div class="modal-head">
+        <h2 id="site-more-title">More</h2>
+        <button type="button" class="modal-close" data-close-dialog aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+        @foreach (var section in _more)
+        {
+            <section>
+                <h3>@section.Label</h3>
+                <div class="more-links">
+                    @foreach (var item in section.Items)
+                    {
+                        <NavLinkItem Item="item" Path="@Path" />
+                    }
+                </div>
+            </section>
+        }
+    </div>
+</dialog>
+
+@code {
+    /// <summary>
+    /// The page that's open, base-relative.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Path { get; set; } = "";
+
+    // Play sits in the middle, after the party and scenes
+    private const int PlayAfter = 2;
+
+    private IReadOnlyList<NavSection> _more = [];
+    private bool _inMore;
+
+    protected override void OnParametersSet()
+    {
+        _more = SiteNav.More(Viewer);
+        // Lit only for a page without a tab of its own: dice stats light up Sessions instead
+        _inMore = !SiteNav.PhoneTabs.Any(i => i.Matches(Path)) && _more.Any(s => s.Matches(Path));
+    }
+}

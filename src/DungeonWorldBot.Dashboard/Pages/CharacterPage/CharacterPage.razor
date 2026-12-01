@@ -5,6 +5,9 @@
 @inject PartyReader PartyReader
 @inject PortraitStore Portraits
 @inject Viewer Viewer
+@inject PlayMenus PlayMenus
+@using DungeonWorldBot.Dashboard.Models.Bridge
+@using DungeonWorldBot.Dashboard.Services.Bridge
 
 @if (_view is not { } c)
 {
@@ -16,11 +19,14 @@
 
 <PageTitle>@c.Name · Sana Solem</PageTitle>
 
-<a class="back" href="">← Party</a>
+@* Whose page it is, so the Play panel opens as them (commands.js) *@
+<a class="back" href="" data-page-character="@c.ID">← Party</a>
 
 <CharacterHero View="c" Portrait="@_portrait" />
 
-<nav class="jump">
+@* The sheet's sections down the side on a wide screen, kept in view while scrolling; across the top on a phone *@
+<div class="sheet-layout">
+<nav class="jump" aria-label="Sheet">
     <a href="@c.Url#stats">Stats</a>
     @if (_runAs is not null)
     {
@@ -50,7 +56,11 @@
 <div class="sheet">
     <section class="card" id="stats">
         <h2>Stats</h2>
-        <StatGrid Stats="c.Stats" />
+        @if (_runAs is not null)
+        {
+            <p class="small">Tap one to roll +stat.</p>
+        }
+        <StatGrid Stats="c.Stats" RollAs="_runAs" />
         @if (c.Debilitated.Count > 0)
         {
             <ul class="plain">
@@ -72,9 +82,19 @@
         }
     </section>
 
-    <RollCard View="c" Playable="_runAs is not null" />
+    @* Their moves as tiles, each opening its move sheet, and their resources: the same as the Play panel *@
+    @if (_runAs is { } rollAs && _play?.Character is { } played && played.ID == c.ID)
+    {
+        <section class="card wide" id="roll">
+            <CardHeader Title="Roll">
+                <Subtitle>Tap a move to roll it. The bot posts it in game chat.</Subtitle>
+            </CardHeader>
+            <PlayMoves Menu="_play" Character="played" RunAs="rollAs" />
+        </section>
+    }
 
-    @if (c.Resources.Count > 0)
+    @* For reading only: whoever plays them has the counters in Roll above *@
+    @if (c.Resources.Count > 0 && _play?.Character is null)
     {
         <section class="card">
             <h2>Resources</h2>
@@ -130,13 +150,14 @@
 
     @* Not a filter group, so searching the moves leaves these where they are *@
     <section class="card wide classed" id="commands" style="@Lookup.ColorOf(c.Character.Class.Type)">
-        @if (_runAs is { } runAs)
+        @if (_runAs is { } runAs && _play is { Character: not null } play)
         {
+            @* Past the moves above: reading their sheet, learning moves, downtime and the rest *@
             <CardHeader Title="Actions">
-                <Subtitle>Everything @c.Name can do right now. Tap one to run it, as in Discord.</Subtitle>
+                <Subtitle>Everything else @c.Name can do. Tap one to run it, as in Discord.</Subtitle>
                 <Tools><a class="tool" href="actions">All commands →</a></Tools>
             </CardHeader>
-            <GuideSteps Steps="CharacterCommands.For(c.Character)" RunAs="runAs" />
+            <GuideSteps Steps="play.Rest" RunAs="runAs" />
         }
         else
         {
@@ -148,6 +169,7 @@
     </section>
 
     <InventoryCard Inventory="c.Character.Inventory" />
+</div>
 </div>
 
 @code {
@@ -164,11 +186,17 @@
     /// </summary>
     private ulong? _runAs;
 
+    /// <summary>
+    /// What they can do as the character, when the viewer plays them.
+    /// </summary>
+    private PlayMenu? _play;
+
     protected override async Task OnParametersSetAsync()
     {
         _view = await PartyReader.GetCharacterAsync(Id);
         _portrait = _view is null ? null : (await Portraits.UrlsAsync()).GetValueOrDefault(_view.Character.ID.Value);
         _runAs = _view is null ? null : await RunAsAsync(_view.Character.ID.Value);
+        _play = _runAs is { } runAs ? await PlayMenus.ForAsync(runAs) : null;
 
         // Older links use the Discord ID; send them to the address with the character's name
         if (_view is not null && Id != _view.Slug)

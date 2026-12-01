@@ -19,17 +19,41 @@
 }
 else
 {
+    @* The party's dice at a glance, then each player's: how their rolls land, as a bar, and how lucky they've been
+       lately. Every number behind them is folded away below. *@
     <div class="tiles">
-        <StatTile Label="Rolls">@_table.Rolls</StatTile>
-        <StatTile Label="Hit rate">@Percent(_party.Sum(s => s.StrongHits + s.WeakHits), _table.Rolls)</StatTile>
-        <StatTile Label="Avg dice" Note="fair dice: 7.0">@Avg(_table.AverageNatural)</StatTile>
-        <StatTile Label="Avg total" Note="with modifiers">@Avg(_table.AverageTotal)</StatTile>
-        <StatTile Label="Lifted by mods" Note="@($"sank {_party.Sum(s => s.Sunk)}")">@_party.Sum(s => s.Lifted)</StatTile>
-        <StatTile Label="Nat 12s">@_party.Sum(s => s.Natural12s)</StatTile>
-        <StatTile Label="Nat 2s">@_party.Sum(s => s.Natural2s)</StatTile>
+        <StatTile Label="Rolls" Note="@($"over {Plural(_breakdown.Sessions.Count, "session")}")">@_table.Rolls</StatTile>
+        <StatTile Label="Hit rate" Note="@($"{_party.Sum(s => s.Lifted)} lifted by mods, {_party.Sum(s => s.Sunk)} sunk")">@Percent(_party.Sum(s => s.StrongHits + s.WeakHits), _table.Rolls)</StatTile>
+        <StatTile Label="Avg total" Note="@($"dice {Avg(_table.AverageNatural)}, fair dice 7.0")">@Avg(_table.AverageTotal)</StatTile>
+        <StatTile Label="Nat 12s / 2s">@_party.Sum(s => s.Natural12s) / @_party.Sum(s => s.Natural2s)</StatTile>
     </div>
 
-    <div class="card table-card">
+    <section class="card players-card">
+        <div class="players-head">
+            <h2>Who rolls well</h2>
+            @Legend
+        </div>
+        @foreach (var s in _stats)
+        {
+            var spread = _players.GetValueOrDefault(s.UserID.Value);
+            <div class="player-row @(s.UserID.Value == _dungeonMaster ? "dm-row" : null) @(Viewer.Is(s.UserID.Value) ? "mine" : null)">
+                <div class="player-name">
+                    <strong>@Player(s.UserID.Value)</strong>
+                    <span class="small">@Plural(s.Rolls, "roll") · avg @Avg(spread?.AverageTotal)</span>
+                </div>
+                <div class="player-bar" role="img"
+                     aria-label="@($"{Percent(s.StrongHits, s.Rolls)} strong hits, {Percent(s.WeakHits, s.Rolls)} weak hits, {Percent(s.Misses, s.Rolls)} misses")">
+                    @Segment("strong", s.StrongHits, s.Rolls)
+                    @Segment("weak", s.WeakHits, s.Rolls)
+                    @Segment("miss", s.Misses, s.Rolls)
+                </div>
+                <div class="player-luck" title="Average dice each of the last @RollReader.LuckSessions sessions. The dashed line is fair dice (7).">@Sparkline(s.UserID.Value)</div>
+            </div>
+        }
+    </section>
+
+    <details class="card table-card every-number">
+        <summary>Every number</summary>
         <table>
             <thead>
                 <tr>
@@ -43,8 +67,6 @@ else
                     <th class="num" title="Average of the two dice, before modifiers. Fair dice average 7.">Avg dice</th>
                     <th class="num">Avg total</th>
                     <th class="num" title="Rolls their modifiers moved up a band (like 6 + 1 into a 7–9), then down a band (like 7 − 1 into a miss).">Lifted / sank</th>
-                    <th title="Average dice each of the last @RollReader.LuckSessions sessions. The dashed line is fair dice (7).">Luck</th>
-                    <th class="spread">Spread</th>
                 </tr>
             </thead>
             <tbody>
@@ -62,25 +84,11 @@ else
                         <td class="num @Luck(spread?.Rolls ?? 0, spread?.AverageNatural ?? 0)">@Avg(spread?.AverageNatural)</td>
                         <td class="num">@Avg(spread?.AverageTotal)</td>
                         <td class="num">@s.Lifted / @s.Sunk</td>
-                        <td class="luck">@Sparkline(s.UserID.Value)</td>
-                        <td class="spread">
-                            <div class="spread-bar" title="@Percent(s.StrongHits, s.Rolls) strong · @Percent(s.WeakHits, s.Rolls) weak · @Percent(s.Misses, s.Rolls) miss">
-                                <div class="strong" style="flex-grow: @s.StrongHits"></div>
-                                <div class="weak" style="flex-grow: @s.WeakHits"></div>
-                                <div class="miss" style="flex-grow: @s.Misses"></div>
-                            </div>
-                        </td>
                     </tr>
                 }
             </tbody>
         </table>
-    </div>
-    <div class="legend">
-        <span><i class="strong"></i>Strong hit</span>
-        <span><i class="weak"></i>Weak hit</span>
-        <span><i class="miss"></i>Miss</span>
-        <span><i class="expected"></i>Fair dice</span>
-    </div>
+    </details>
 
     @if (_nerdery.LastSession is { Awards.Count: > 0 } last)
     {
@@ -269,4 +277,18 @@ else
     }
 
     private static string Avg(double? value) => value is { } v ? v.ToString("0.0") : "–";
+
+    // One band of a player's bar, as wide as its share of their rolls, with the share written on it when there's room
+    private static RenderFragment Segment(string band, int count, int rolls) =>
+        @<span class="@band" style="flex-grow: @count">@(count * 100 >= rolls * MinLabelled ? Percent(count, rolls) : null)</span>;
+
+    // A band takes at least this much of the bar, in percent, before its share fits written on it
+    private const int MinLabelled = 12;
+
+    private static RenderFragment Legend =>
+        @<div class="legend">
+            <span><i class="strong"></i>10+</span>
+            <span><i class="weak"></i>7–9</span>
+            <span><i class="miss"></i>6−</span>
+        </div>;
 }

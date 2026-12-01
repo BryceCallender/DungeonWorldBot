@@ -7,7 +7,7 @@ namespace DungeonWorldBot.Dashboard.Services.Shared;
 
 /// <summary>
 /// The moves a character can roll from the dashboard, with what each adds to its 2d6, for a token's menu on a fight's
-/// board and the roll buttons on their sheet alike.
+/// board.
 /// </summary>
 public class RollableMoves(CharacterMoves characterMoves)
 {

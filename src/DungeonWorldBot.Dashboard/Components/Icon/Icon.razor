@@ -98,6 +98,20 @@
         case "compass":
             <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm4.5 3.5-6.4 2.6-2.6 6.4 6.4-2.6 2.6-6.4zM12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z" />
             break;
+        @* The navigation: the phone's tab bar, its More sheet and the top bar's command search *@
+        case "party":
+            <circle cx="9" cy="7.5" r="3.5" /><path d="M2 20c.6-4 3.5-6.5 7-6.5s6.4 2.5 7 6.5H2z" />
+            <circle cx="17" cy="8.5" r="2.6" opacity=".75" /><path d="M17.6 13.6c2.4.3 4.1 2.4 4.4 5.4h-4.2c-.3-2.2-1.2-4-2.6-5.2.7-.2 1.6-.3 2.4-.2z" opacity=".75" />
+            break;
+        case "calendar":
+            <path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2zM5 9v10h14V9H5zm2 2h3v3H7v-3z" />
+            break;
+        case "menu":
+            <path d="M3 5h18v2H3zM3 11h18v2H3zM3 17h18v2H3z" />
+            break;
+        case "search":
+            <path d="M10.5 3a7.5 7.5 0 0 1 5.96 12.05l4.74 4.74-1.41 1.41-4.74-4.74A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" />
+            break;
 
         case "back":
             <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
@@ -107,7 +121,7 @@
 
 @code {
     /// <summary>
-    /// heart, shield, magic, divine or sword; clock, dice, sparkle, bag, coin, link, paw or compass; or the canvas tools: pen, eraser, move, token, text, image, shapes (and rect, ellipse, line, arrow), undo and back; or the scene kind map.
+    /// heart, shield, magic, divine or sword; clock, dice, sparkle, bag, coin, link, paw or compass; or the canvas tools: pen, eraser, move, token, text, image, shapes (and rect, ellipse, line, arrow), undo and back; or the scene kind map; or the navigation's party, calendar, menu and search.
     /// </summary>
     [Parameter, EditorRequired]
     public string Name { get; set; } = string.Empty;

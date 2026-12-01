@@ -43,6 +43,12 @@ public static class PlayPanelSections
         return new PanelSections(first, rest);
     }
 
+    /// <summary>
+    /// Whether a step of <see cref="PanelSections.First"/> is the character's resources (gaining and spending each), which
+    /// the panel shows as a counter per resource instead of a button per command.
+    /// </summary>
+    public static bool IsResources(GuideStep step) => step.Commands.All(c => GroupOf(c) == "resource");
+
     private static GuideStep Step(string title, IEnumerable<GuideCommand> commands) => new(title, string.Empty, commands.ToList());
 
     // "HexedJars" reads as "Hexed jars"

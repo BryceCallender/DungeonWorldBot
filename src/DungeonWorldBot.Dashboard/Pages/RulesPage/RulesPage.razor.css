@@ -1,0 +1,21 @@
+/* The search and the kind buttons over the list, wrapping on a phone */
+.rule-search { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-bottom: 1rem; }
+.rule-search input { flex: 1 1 18rem; min-height: 2.75rem; font-size: 1rem; }
+.rule-kinds { display: flex; flex-wrap: wrap; gap: .35rem; }
+.rule-kinds .tool[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+/* A rule in full: its name and how it's rolled, where it's from, its text, and what each result means */
+.rule-card { gap: .8rem; }
+.rule-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.rule-head h2 { margin: 0; font-size: 1.5rem; }
+.rule-text { margin: 0; line-height: 1.6; }
+
+.rule-outcomes { display: flex; flex-direction: column; gap: .45rem; }
+.rule-outcome { --tone: var(--muted); display: flex; gap: .8rem; padding: .6rem .8rem; border-radius: 10px; background: color-mix(in srgb, var(--tone) 12%, var(--surface)); line-height: 1.5; }
+.rule-outcome b { flex: none; width: 2.6rem; color: var(--tone-text, var(--tone)); }
+.rule-outcome.strong { --tone: var(--good); --tone-text: var(--good-text); }
+.rule-outcome.weak { --tone: var(--low); --tone-text: var(--low-text); }
+.rule-outcome.miss { --tone: var(--critical); --tone-text: var(--critical-text); }
+.rule-options { margin: 0; padding-left: 1.2rem; }
+
+.rule-none { margin-top: 1rem; }

@@ -41,6 +41,14 @@ public class PlayPanelSectionsTests
     }
 
     [Fact]
+    public void OnlyTheResourcesStep_IsResources()
+    {
+        var sections = PlayPanelSections.Of(Guide, Catalog, []);
+
+        Assert.Equal(["Resources"], sections.First.Where(PlayPanelSections.IsResources).Select(s => s.Title));
+    }
+
+    [Fact]
     public void EverythingElse_KeepsItsStep_ForTheFold()
     {
         var sections = PlayPanelSections.Of(Guide, Catalog, []);

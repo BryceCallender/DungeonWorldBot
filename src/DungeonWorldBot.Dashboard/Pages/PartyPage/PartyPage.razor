@@ -11,7 +11,8 @@
 
 <PageTitle>Party · Sana Solem</PageTitle>
 
-<PageHeader Title="Party" />
+<h1 class="visually-hidden">Party</h1>
+
 
 @if (_party.Count == 0)
 {
@@ -19,44 +20,37 @@
 }
 else
 {
-    @* Who needs something, worst first; only what applies shows up *@
-    <div class="alerts">
-        <div class="card alert party-hp">
-            <span class="tile-label">Party</span>
-            <HealthBar Current="_party.Sum(c => c.CurrentHP)" Max="_party.Sum(c => c.MaxHP)" />
-        </div>
-        @if (_alerts.Count == 0)
-        {
-            <div class="card alert good">
-                <span class="tile-label">All hale</span>
-                <span class="small muted">Nobody needs attention.</span>
+    @* Tonight's game, and beside it who needs something, worst first; only what applies shows up *@
+    <div class="home-top">
+        <TonightCard />
+        <section class="card attention">
+            <div class="attention-head">
+                <h2>Needs attention</h2>
+                <HealthBar Current="_party.Sum(c => c.CurrentHP)" Max="_party.Sum(c => c.MaxHP)" />
             </div>
-        }
-        @foreach (var alert in _alerts)
-        {
-            <div class="card alert @alert.Severity">
-                <div class="alert-head">
-                    <span class="tile-label">@alert.Title</span>
-                    <strong>@alert.Who.Count</strong>
-                </div>
-                <span class="small muted">@alert.Hint</span>
-                <div class="resource-chips">
-                    @foreach (var who in alert.Who)
-                    {
-                        @if (who.Url is { } url)
+            @if (_alerts.Count == 0)
+            {
+                <p class="alert good"><span class="tile-label">All hale</span> <span class="small">Nobody needs attention.</span></p>
+            }
+            @foreach (var alert in _alerts)
+            {
+                <div class="alert @alert.Severity">
+                    <div class="alert-head">
+                        <span class="tile-label">@alert.Title</span>
+                        <span class="small">@alert.Hint</span>
+                    </div>
+                    <div class="resource-chips">
+                        @foreach (var who in alert.Who)
                         {
-                            <Chip Kind="@alert.Severity" Href="@url">@who.Label</Chip>
+                            <Chip Kind="@alert.Severity" Href="@who.Url">@who.Label</Chip>
                         }
-                        else
-                        {
-                            <Chip Kind="@alert.Severity">@who.Label</Chip>
-                        }
-                    }
+                    </div>
                 </div>
-            </div>
-        }
+            }
+        </section>
     </div>
 
+    <h2 class="section-title">The party</h2>
     <div class="party">
         @foreach (var c in _party)
         {
@@ -98,9 +92,7 @@ else
                     <span title="Damage"><Icon Name="sword" />@c.Damage</span>
                 </div>
 
-                <StatGrid Stats="c.Stats" />
-
-                @* What only some characters have *@
+                @* What only some characters have; their stats are on their sheet *@
                 @if (Tactic(c) is not null || c.Subclass?.Status is not null || c.ActiveShapes.Count > 0 || c.Picks.Count > 0 || c.Resources.Count > 0 || c.StatPoints > 0)
                 {
                     <div class="member-extra">

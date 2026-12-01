@@ -17,11 +17,18 @@
         @foreach (var stat in Stats)
         {
             var debilitated = stat.Debility is not null && stat.IgnoredBy is null;
-            <div class="stat @(debilitated ? "debilitated" : "")" title="@Tooltip(stat)">
-                <span class="stat-name">@stat.Type.ToString().ToUpper()</span>
-                <span class="stat-mod">@Signed(stat.RollModifier)</span>
-                <span class="stat-value">@stat.Value</span>
-            </div>
+            @if (RollAs is { } runAs)
+            {
+                @* Opens /roll stat with this stat picked, to roll 2d6 + it into game chat (commands.js) *@
+                <button type="button" class="stat rollable @(debilitated ? "debilitated" : "")" title="Roll +@stat.Type.ToString().ToUpper() · @Tooltip(stat)"
+                        data-run-command="roll stat" data-run-as="@runAs" data-run-pick="@stat.Type">
+                    @StatText(stat)
+                </button>
+            }
+            else
+            {
+                <div class="stat @(debilitated ? "debilitated" : "")" title="@Tooltip(stat)">@StatText(stat)</div>
+            }
         }
     }
 </div>
@@ -38,6 +45,19 @@
     /// </summary>
     [Parameter]
     public IReadOnlyDictionary<StatType, int>? Modifiers { get; set; }
+
+    /// <summary>
+    /// Whose Discord ID a tap on a stat rolls it as, when the viewer plays the character. Null leaves them to read.
+    /// </summary>
+    [Parameter]
+    public ulong? RollAs { get; set; }
+
+    private static RenderFragment StatText(StatLine stat) =>
+        @<text>
+            <span class="stat-name">@stat.Type.ToString().ToUpper()</span>
+            <span class="stat-mod">@Signed(stat.RollModifier)</span>
+            <span class="stat-value">@stat.Value</span>
+        </text>;
 
     private static string Tooltip(StatLine stat) => stat switch
     {

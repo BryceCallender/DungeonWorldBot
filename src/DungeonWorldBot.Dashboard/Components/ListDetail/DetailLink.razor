@@ -1,0 +1,58 @@
+@namespace DungeonWorldBot.Dashboard.Components
+@* An item in a ListDetail's list: the first letter of its name, its name and a line about it, and, for anyone with
+   HP, a small bar of how they're doing. app.js marks the one whose card is open (aria-current). *@
+<a class="ld-item @(Faded ? "faded" : null)" href="@Page#@Target" data-detail="@Target" data-kind="@Kind">
+    <span class="ld-initial" aria-hidden="true">@Title[..1]</span>
+    <span class="ld-text">
+        <span class="ld-title">@Title</span>
+        @if (Subtitle is not null)
+        {
+            <span class="ld-subtitle">@Subtitle</span>
+        }
+    </span>
+    @if (Max is { } max && max > 0)
+    {
+        <span class="ld-hp" title="@Current / @max HP"><i class="fill @HealthBar.BandOf(Current, max)" style="width: @HealthBar.PercentOf(Current, max)%"></i></span>
+    }
+</a>
+
+@code {
+    /// <summary>
+    /// The page the list is on, base-relative, e.g. "npcs".
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Page { get; set; } = "";
+
+    /// <summary>
+    /// The ID of the card it opens, e.g. "npc-3".
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Target { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter]
+    public string? Subtitle { get; set; }
+
+    [Parameter]
+    public int Current { get; set; }
+
+    /// <summary>
+    /// Their max HP, or null for no bar, like a saved monster that isn't in a fight.
+    /// </summary>
+    [Parameter]
+    public int? Max { get; set; }
+
+    /// <summary>
+    /// What sort of thing it is, for a page that narrows its list by sort, like the rulebook's moves and spells.
+    /// </summary>
+    [Parameter]
+    public string? Kind { get; set; }
+
+    /// <summary>
+    /// Whether they're out of it, down or defeated, which dims them.
+    /// </summary>
+    [Parameter]
+    public bool Faded { get; set; }
+}

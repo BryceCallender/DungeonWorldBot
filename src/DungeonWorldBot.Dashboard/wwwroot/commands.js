@@ -38,9 +38,12 @@
     document.addEventListener('click', async e => {
         const button = e.target.closest('[data-run-command]');
         if (!button) return;
-        const as = button.dataset.runAs || document.querySelector('[data-act-as]')?.value || dialog().dataset.as;
-        if (button.hasAttribute('data-run-now')) await runNow(button.dataset.runCommand, as, button.dataset.runPick);
-        else await open(button.dataset.runCommand, as, button.dataset.runPick);
+        // Whoever the button says, else whoever's acting: the Actions page's pick, the signed-in viewer, or with
+        // sign-in off the Play panel's pick, as for the rulebook's Roll buttons
+        const as = button.dataset.runAs || document.querySelector('[data-act-as]')?.value || dialog().dataset.as || quickAs()?.value;
+        if (button.hasAttribute('data-run-now'))
+            await runNow(button.dataset.runCommand, as, button.dataset.runPick, button.hasAttribute('data-run-refresh'), filledIn(button));
+        else await open(button.dataset.runCommand, as, button.dataset.runPick, button);
     });
 
     // Dice typed into the Play panel, like 3d6+1, rolled the same way
@@ -52,9 +55,20 @@
         if (dice) await runNow('roll die', form.dataset.runAs, dice);
     });
 
+    // Options a button fills in besides its pick (data-run-with, as JSON by option name), like whose character takes a
+    // hit in fight mode
+    function filledIn(button) {
+        try {
+            return JSON.parse(button.dataset.runWith ?? '{}');
+        } catch {
+            return {};
+        }
+    }
+
     // One that needs nothing more filled in, like a plain 2d6 or a d20, runs without the form: what the bot said
-    // shows in the Play panel, under the dice. Anywhere else, it opens the form as usual.
-    async function runNow(path, as, pick) {
+    // shows in the Play panel, under the dice. Anywhere else, it opens the form as usual. One that changes what the
+    // panel shows (refresh), like spending a resource or taking a hit, reloads the panel once the bot's done instead.
+    async function runNow(path, as, pick, refresh = false, filled = {}) {
         const { commands } = await loadMenu();
         const command = commands.find(c => c.path === path);
         const result = sheet()?.open ? sheet().querySelector('[data-quick-result]') : null;
@@ -70,29 +84,53 @@
         // The pick goes in the option it's meant for, as in the form: the first that takes a name or value
         const picked = pick ? command.options.find(o => o.type === 'Text' || o.type === 'Choice') : null;
         if (picked) data.set(`o.${picked.name}`, pick);
+        for (const [name, value] of Object.entries(filled)) data.set(`o.${name}`, value);
 
-        result.replaceChildren(el('p', { className: 'small', textContent: 'Rolling…' }));
+        result.replaceChildren(el('p', { className: 'small', textContent: path === 'roll die' ? 'Rolling…' : 'Asking the bot…' }));
         const status = await ask('api/commands/run', data, askEvery);
+        if (refresh && !status.error) {
+            menu = null;
+            await loadQuick();
+            return;
+        }
         result.replaceChildren();
         if (status.error) result.append(el('p', { className: 'form-error', textContent: status.error }));
         if (status.html) result.insertAdjacentHTML('beforeend', status.html);
     }
 
-    async function open(path, as, pick) {
+    // A move (/move ...) opens as a move sheet: its name and stat, what's needed and the target up front, the rest
+    // folded under More options, and one big button to roll it
+    const isMove = command => command?.group === 'move';
+
+    // The mechanics of whoever's acting (data-mechanics, from the Play panel or the Actions page's "Act as"), so options
+    // only some characters have, like a Barbarian's appetite, show only for them. Null when it's not known: all show.
+    function mechanicsFor(opener) {
+        const listed = opener?.closest('[data-mechanics]')?.dataset.mechanics
+            ?? document.querySelector('[data-act-as]')?.selectedOptions[0]?.dataset.mechanics;
+        return listed == null ? null : new Set(listed.split(' ').filter(Boolean));
+    }
+
+    async function open(path, as, pick, opener = null) {
         // Cleared before anything's fetched, so the last answer never shows under the next one
         part('reply').replaceChildren();
         showError(null);
         const menu = await loadMenu();
         const { commands } = menu;
         const command = commands.find(c => c.path === path);
+        const move = isMove(command);
         current = { command, as };
 
-        part('title').textContent = command?.title ?? `/${path}`;
+        // A class move's name is its pick ("Called Shot"), not the command's ("Class move")
+        const title = move && pick ? pick : command?.title;
+        dialog().classList.toggle('move-sheet', move);
+        part('title').textContent = title ?? `/${path}`;
+        part('note').textContent = move ? opener?.dataset.runNote ?? '' : '';
         part('description').textContent = command?.description ?? '';
         part('discord').textContent = command?.title ? `In Discord: /${path}` : '';
         part('reply').replaceChildren();
         showError(command ? null : "This can't be run from here. Use it in Discord instead.");
         part('submit').hidden = !command;
+        part('submit').textContent = move ? `Roll ${title}` : 'Run';
 
         const fields = part('fields');
         fields.replaceChildren(
@@ -101,17 +139,29 @@
         // "Whose character" options ("leave it blank for your own") already act on the character being played, so
         // only the DM, who looks after everyone's, gets to pick one
         // What it needs first, then what's optional, each kept in the command's own order
+        const has = mechanicsFor(opener);
         const options = (command?.options ?? [])
             .filter(o => menu.gameMaster || !isWhoseCharacter(o))
+            .filter(o => !has || !o.mechanic || has.has(o.mechanic))
             .sort((a, b) => b.required - a.required);
         // The pick goes in the option it's meant for: the first that takes a name, like a move or form
         const picked = pick ? options.find(o => o.type === 'Text' || o.type === 'Choice') : null;
         const people = peopleFor(path, menu, as);
-        for (const option of options) fields.append(field(option, people, option === picked ? pick : null));
+        const more = el('details', { className: 'more-options' }, el('summary', { textContent: 'More options' }));
+        for (const option of options) {
+            const built = field(option, people, option === picked ? pick : null, move);
+            // On a move sheet, the move already picked needs no box of its own
+            if (move && option === picked) built.hidden = true;
+            (!move || upFront(option) ? fields : more).append(built);
+        }
+        if (more.childElementCount > 1) fields.append(more);
 
         dialog().showModal();
-        fields.querySelector('input:not([type=hidden]), select')?.focus();
+        (move ? part('submit') : fields.querySelector('input:not([type=hidden]), select'))?.focus();
     }
+
+    // On a move sheet: what it can't roll without, who it's at, and any bonus to the roll
+    const upFront = option => option.required || option.name === 'target' || option.name === 'bonus';
 
     const isWhoseCharacter = option => option.type === 'User' && !option.required && option.name === 'user';
 
@@ -126,10 +176,12 @@
         return selfFirst.includes(path) ? [...mine, ...others] : others;
     }
 
-    function field(option, party, value) {
+    function field(option, party, value, move = false) {
         const name = `o.${option.name}`;
         const id = `command-option-${option.name}`;
-        const title = el('span', { className: 'field-label', textContent: label(option.name) + (option.required ? '' : ' (optional)') });
+        // On a move sheet everything past the move is optional, so it isn't said on each
+        const optional = option.required || move ? '' : ' (optional)';
+        const title = el('span', { className: 'field-label', textContent: label(option.name) + optional });
         const hint = option.description ? el('span', { className: 'small', textContent: option.description }) : null;
 
         if (option.type === 'Boolean') {
@@ -159,18 +211,44 @@
         if (value) input.value = value;
         input.required = option.required;
 
-        const wrapper = el('div', { className: 'field' }, el('label', { htmlFor: id }, title), hint, input);
-        if (option.suggests) offerSuggestions(wrapper, input, option);
+        // A move's whole numbers, like its bonus, are a tap up or down from nothing rather than typed
+        const control = move && option.type === 'Integer' ? stepper(input) : input;
+        const wrapper = el('div', { className: 'field' }, el('label', { htmlFor: id }, title), hint, control);
+        // A move's target is picked from who's in the fight straight away, as buttons
+        if (option.suggests) offerSuggestions(wrapper, input, option, move && option.name === 'target');
         return wrapper;
+    }
+
+    function stepper(input) {
+        input.value ||= '0';
+        const step = by => () => {
+            const next = (Number(input.value) || 0) + by;
+            const min = input.min === '' ? -Infinity : Number(input.min);
+            const max = input.max === '' ? Infinity : Number(input.max);
+            input.value = Math.min(max, Math.max(min, next));
+        };
+        return el('div', { className: 'stepper' },
+            el('button', { type: 'button', className: 'tool', textContent: '−', ariaLabel: 'Less', onclick: step(-1) }),
+            input,
+            el('button', { type: 'button', className: 'tool', textContent: '+', ariaLabel: 'More', onclick: step(1) }));
     }
 
     // ---- Suggestions -------------------------------------------------------------------------------------------
 
-    function offerSuggestions(wrapper, input, option) {
-        const list = el('div', { className: 'suggestions' });
+    // Picked (eager), as for a move's target: asked for as the dialog opens and kept as buttons to pick between, the
+    // box itself hidden, and the whole field hidden when there's nothing to pick, like outside a fight
+    function offerSuggestions(wrapper, input, option, picked = false) {
+        const list = el('div', { className: picked ? 'suggestions picks' : 'suggestions' });
         wrapper.append(list);
         let timer = null;
         let asked = 0;
+
+        const choose = (button, value) => {
+            const again = picked && button.classList.contains('on');
+            input.value = again ? '' : value;
+            if (!picked) list.replaceChildren();
+            for (const other of list.children) other.classList.toggle('on', other === button && !again);
+        };
 
         const load = async () => {
             const mine = ++asked;
@@ -179,14 +257,21 @@
             const status = await ask('api/commands/suggest', data, suggestEvery);
             // Typed again since: this answer is stale
             if (mine !== asked || !status?.suggestions) return;
-            list.replaceChildren(...status.suggestions.map(s => el('button', {
-                type: 'button',
-                className: 'chip suggestion',
-                textContent: s.name,
-                onclick: () => { input.value = s.value; list.replaceChildren(); },
-            })));
+            if (picked) wrapper.hidden = status.suggestions.length === 0;
+            list.replaceChildren(...status.suggestions.map(s => {
+                const button = el('button', { type: 'button', className: 'chip suggestion', textContent: s.name });
+                button.onclick = () => choose(button, s.value);
+                return button;
+            }));
         };
 
+        if (picked) {
+            input.hidden = true;
+            wrapper.hidden = true;
+            // Once it's in the form, so the bot knows whose fight it is
+            setTimeout(load);
+            return;
+        }
         input.addEventListener('focus', () => { if (!list.childElementCount) load(); });
         input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, typingPause); });
     }
@@ -240,10 +325,97 @@
         // Storage off (a private window): start with the first
     }
 
-    document.addEventListener('click', e => {
-        if (!e.target.closest('[data-quick-open]')) return;
-        sheet().showModal();
+    // On a wide screen it docks beside the page rather than over it (a dialog that isn't modal, with the page made
+    // narrower for it, play-docked), so the page stays usable, and it stays open from page to page until it's closed,
+    // remembered in this browser. On anything narrower it covers the page as a sheet, as on a phone.
+    const dockable = matchMedia('(min-width: 1100px)');
+    const dockedKey = 'play-docked';
+    const isDocked = () => document.body.classList.contains('play-docked');
+
+    function openSheet() {
+        playPageCharacter();
+        if (dockable.matches) {
+            sheet().show();
+            document.body.classList.add('play-docked');
+            rememberDocked(true);
+        } else {
+            sheet().showModal();
+        }
         loadQuick();
+    }
+
+    function rememberDocked(docked) {
+        try { localStorage.setItem(dockedKey, docked ? '1' : ''); } catch { /* not remembered, that's all */ }
+    }
+
+    const wasDocked = () => {
+        try { return localStorage.getItem(dockedKey) === '1'; } catch { return false; }
+    };
+
+    // Closed while docked, the page takes its width back. Closed by hand it stays closed on the next page; made too
+    // narrow to dock, it's only put away (forget false), to come back when there's room again.
+    function closeSheet(forget = true) {
+        sheet().close();
+        if (!isDocked()) return;
+        document.body.classList.remove('play-docked');
+        if (forget) rememberDocked(false);
+    }
+
+    // The Play button opens it, or closes it again while it's docked; its × closes it, as any dialog's does
+    document.addEventListener('click', e => {
+        if (e.target.closest('[data-quick-open]')) {
+            if (isDocked()) closeSheet();
+            else openSheet();
+        } else if (e.target.closest('[data-quick-sheet] [data-close-dialog]')) {
+            closeSheet();
+        }
+    });
+
+    // Checked on every resize as well as when the width crosses the line, since not every browser tells of the second
+    function fitDock() {
+        if (!dockable.matches && isDocked()) closeSheet(false);
+        else if (dockable.matches && wasDocked() && !sheet().open) openSheet();
+    }
+    dockable.addEventListener('change', fitDock);
+    addEventListener('resize', fitDock);
+    if (sheet() && dockable.matches && wasDocked()) openSheet();
+
+    // What it shows changes with the game (a hit taken, a resource spent, a fight ending), so it's brought up to date
+    // whenever the page is
+    document.addEventListener('live-refreshed', () => {
+        if (sheet()?.open) loadQuick();
+    });
+
+    // While it's docked, 1 to 9 open the first nine moves, unless typing or a dialog is up (data-key numbers them)
+    document.addEventListener('keydown', e => {
+        if (!isDocked() || e.metaKey || e.ctrlKey || e.altKey || !/^[1-9]$/.test(e.key)) return;
+        if (e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog:modal')) return;
+        const move = sheet().querySelector(`[data-key="${e.key}"]`);
+        if (!move) return;
+        e.preventDefault();
+        move.click();
+    });
+
+    function numberMoves() {
+        const moves = [...sheet().querySelectorAll('.play-moves button.command.runnable')].slice(0, 9);
+        moves.forEach((move, i) => move.dataset.key = i + 1);
+    }
+
+    // On a character's page (data-page-character), with sign-in off, the panel opens as them rather than whoever was
+    // picked last, so it's never someone else's moves beside this sheet
+    function playPageCharacter() {
+        const onPage = document.querySelector('[data-page-character]')?.dataset.pageCharacter;
+        const option = onPage ? quickAs()?.querySelector(`option[value="${CSS.escape(onPage)}"]`) : null;
+        if (option) quickAs().value = onPage;
+    }
+
+    // A command picked in the palette (palette.js) opens here as one tapped anywhere else, run as whoever's acting:
+    // the signed-in viewer, or with sign-in off the Actions page's pick, else this page's character or the Play
+    // panel's pick
+    document.addEventListener('open-command', async e => {
+        playPageCharacter();
+        const as = document.querySelector('[data-act-as]')?.value || dialog().dataset.as || quickAs()?.value;
+        await open(e.detail.path, as);
     });
 
     document.addEventListener('change', e => {
@@ -310,7 +482,12 @@
             // Not reachable: tried again below
         }
         if (response?.ok) {
+            // The last roll's result is kept through a reload, since the roll itself changes the game and reloads it
+            const lastRoll = body.querySelector('[data-quick-result]')?.innerHTML;
             body.innerHTML = await response.text();
+            const result = body.querySelector('[data-quick-result]');
+            if (lastRoll && result) result.innerHTML = lastRoll;
+            numberMoves();
             return;
         }
         if (!retried) {

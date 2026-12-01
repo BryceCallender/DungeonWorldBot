@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using DungeonWorldBot.Data.Entities;
+using DungeonWorldBot.Features.Classes.DungeonWorld;
 using DungeonWorldBot.Features.Spells;
 using DungeonWorldBot.Features.Subclasses;
 using DungeonWorldBot.Features.Subclasses.Homebrew;
@@ -44,13 +45,17 @@ public enum ClassMechanic
     ChampionOfLuna,
     TacticalGuardian,
     CircleOfTheEclipse,
+
+    /// <summary>The Barbarian's Appetites, for pursuing one on a roll.</summary>
+    Appetites,
 }
 
 /// <summary>
-/// Marks a group of slash commands (or a single command) as only for characters with a <see cref="ClassMechanic"/>, so
-/// the dashboard offers them only to those it applies to. Commands without it are for everyone.
+/// Marks a group of slash commands (or a single command, or one of a command's options) as only for characters with a
+/// <see cref="ClassMechanic"/>, so the dashboard offers them only to those it applies to. Those without it are for
+/// everyone.
 /// </summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Parameter)]
 public class ForClassMechanicAttribute(ClassMechanic mechanic) : Attribute
 {
     public ClassMechanic Mechanic { get; } = mechanic;
@@ -75,8 +80,15 @@ public static class ClassMechanics
         ClassMechanic.ChampionOfLuna => InSubclass(character, ChampionOfLuna.Name),
         ClassMechanic.TacticalGuardian => InSubclass(character, TacticalGuardian.Name),
         ClassMechanic.CircleOfTheEclipse => InSubclass(character, CircleOfTheEclipse.Name),
+        ClassMechanic.Appetites => Barbarian.Appetites(character).Count > 0,
         _ => false,
     };
+
+    /// <summary>
+    /// Every mechanic the character has, e.g. Shapeshifting and Quest.
+    /// </summary>
+    public static IEnumerable<ClassMechanic> MechanicsOf(this Character character) =>
+        Enum.GetValues<ClassMechanic>().Where(character.Has);
 
     private static bool InSubclass(Character character, string subclass) =>
         SubclassLibrary.Of(character)?.Name.Equals(subclass, StringComparison.OrdinalIgnoreCase) == true;

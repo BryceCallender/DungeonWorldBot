@@ -1,0 +1,145 @@
+@page "/rules"
+@namespace DungeonWorldBot.Dashboard.Pages
+@using DungeonWorldBot.Dashboard.Models.Reference
+@using DungeonWorldBot.Dashboard.Services.Bridge
+@using DungeonWorldBot.Features.Bridge
+@using DungeonWorldBot.Features.Moves
+@inject CommandCatalogReader Catalog
+
+@* Every move on every sheet and every spell in one list, to find any of them by typing (app.js narrows the list as
+   it's typed in, by name, where it's from or anything on its card) or by what sort it is. Picking one shows it in
+   full: how it's rolled and what each result means, and a button to roll it as the bot would. The moves, spells and
+   classes pages are still there for reading a whole sheet or list at once. *@
+<PageTitle>Rulebook · Sana Solem</PageTitle>
+
+<PageHeader Title="Rulebook" Description="Every move and spell the bot knows. Type to find one, or narrow it to a kind." />
+
+<div class="rulebook" data-rulebook>
+    <div class="rule-search">
+        <input type="search" class="filter" placeholder="Search moves and spells" aria-label="Search moves and spells"
+               autocomplete="off" data-rule-search />
+        <div class="rule-kinds" role="group" aria-label="Kind">
+            <button type="button" class="tool" aria-pressed="true" data-rule-kind="">All</button>
+            @foreach (var kind in Enum.GetValues<RuleKind>())
+            {
+                <button type="button" class="tool" aria-pressed="false" data-rule-kind="@kind">@Rulebook.Label(kind)</button>
+            }
+        </div>
+        <span class="small" data-rule-count>@Plural(_rules.Count, "rule")</span>
+    </div>
+
+    <ListDetail Label="Rules">
+        <List>
+            @foreach (var rule in _rules)
+            {
+                <DetailLink Page="rules" Target="@rule.ID" Title="@rule.Name" Subtitle="@rule.Line" Kind="@rule.Kind.ToString()" />
+            }
+        </List>
+        <Details>
+            @foreach (var rule in _rules)
+            {
+                @Card(rule)
+            }
+        </Details>
+    </ListDetail>
+    <p class="empty rule-none" data-rule-none hidden>Nothing matches.</p>
+</div>
+
+@code {
+    private IReadOnlyList<RuleEntry> _rules = [];
+    private IReadOnlyList<CatalogCommand> _commands = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rules = Rulebook.All();
+        _commands = (await Catalog.ReadAsync())?.Commands ?? [];
+    }
+
+    private RenderFragment Card(RuleEntry rule) =>
+        @<article class="card desk-card rule-card @(rule.Class is null ? null : "classed")" id="@rule.ID"
+                  style="@(rule.Class is { } type ? Lookup.ColorOf(type) : null)">
+            <div class="rule-head">
+                <h2>@rule.Name</h2>
+                @if (rule.Roll?.Stat is { } stat)
+                {
+                    <Chip Kind="accent">Roll +@stat.ToString().ToUpper()</Chip>
+                }
+            </div>
+            <div class="small">
+                @if (rule.Class is { } from)
+                {
+                    <a class="class-name" href="@Lookup.ClassUrl(from)">@rule.Line</a>
+                }
+                else
+                {
+                    @rule.Line
+                }
+            </div>
+
+            @if (rule.Spell is { } spell)
+            {
+                @if (spell.Tags.Length > 0)
+                {
+                    <div class="resource-chips">
+                        @foreach (var tag in spell.Tags)
+                        {
+                            <Chip>@tag</Chip>
+                        }
+                    </div>
+                }
+                <div class="rule-text">@ToHtml(spell.Description)</div>
+            }
+            @if (rule.Move is { } move)
+            {
+                <div class="rule-text">@ToHtml(move.Summary)</div>
+            }
+            @if (rule.Rolled is { } rolled)
+            {
+                <p class="rule-text">@rolled.Trigger@(rolled.Stat is { } by ? $", roll +{by.ToString().ToUpper()}" : "").</p>
+            }
+            @if (rule.Roll is { } roll)
+            {
+                @Outcomes(roll)
+            }
+
+            @if (RollFor(rule) is { } command)
+            {
+                <div class="desk-actions">
+                    <button type="button" class="tool create" data-run-command="@command.Path" data-run-pick="@command.Pick">Roll @rule.Name</button>
+                </div>
+            }
+        </article>;
+
+    // What each result means, in the outcome colors, then the choices a hit gives
+    private static RenderFragment Outcomes(MoveDefinition roll) =>
+        @<div class="rule-outcomes">
+            <div class="rule-outcome strong"><b>10+</b><span>@ToHtml(roll.StrongHit)</span></div>
+            <div class="rule-outcome weak"><b>7–9</b><span>@ToHtml(roll.WeakHit)</span></div>
+            <div class="rule-outcome miss"><b>6−</b><span>@ToHtml(roll.Miss)</span></div>
+            @if (roll.Options is { Count: > 0 } options)
+            {
+                <ul class="rule-options small">
+                    @foreach (var option in options)
+                    {
+                        <li>@option</li>
+                    }
+                </ul>
+            }
+        </div>;
+
+    // The bot's command that rolls it, if it has one: a basic or special move's own, found by its title, or for a class
+    // move that's rolled, /move class with the move picked
+    private RuleRoll? RollFor(RuleEntry rule)
+    {
+        if (rule.Rolled is { } rolled)
+            return _commands.FirstOrDefault(c => c.Group is "move" or "downtime" && string.Equals(c.Title, rolled.Name, StringComparison.OrdinalIgnoreCase)) is { } own
+                ? new RuleRoll(own.Path, null)
+                : null;
+        return rule.Move?.Roll is not null ? new RuleRoll("move class", rule.Move.Name) : null;
+    }
+
+    /// <summary>
+    /// The command that rolls a rule, and what's picked in it.
+    /// </summary>
+    private record RuleRoll(string Path, string? Pick);
+}

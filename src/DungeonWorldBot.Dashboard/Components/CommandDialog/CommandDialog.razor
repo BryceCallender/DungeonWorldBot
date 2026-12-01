@@ -9,7 +9,8 @@
     <form data-command-form novalidate>
         <AntiforgeryToken />
         <div class="modal-head">
-            <h2 id="command-dialog-title" data-command-title></h2>
+            @* A move's stat, like +DEX, beside its name (commands.js) *@
+            <h2 id="command-dialog-title"><span data-command-title></span> <span class="move-note" data-command-note></span></h2>
             <button type="button" class="modal-close" data-close-dialog aria-label="Close">×</button>
         </div>
         <div class="modal-body">

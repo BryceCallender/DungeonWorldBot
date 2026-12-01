@@ -134,7 +134,8 @@ public class CommandCatalogBuilder(CommandService commands, TimeProvider time)
             kind == CatalogOptionType.Choice ? ChoicesOf(type) : [],
             parameter.Attributes.OfType<AutocompleteProviderAttribute>().Any(),
             NumberOf(parameter.Attributes.OfType<MinValueAttribute>().FirstOrDefault()?.Value.Value),
-            NumberOf(parameter.Attributes.OfType<MaxValueAttribute>().FirstOrDefault()?.Value.Value));
+            NumberOf(parameter.Attributes.OfType<MaxValueAttribute>().FirstOrDefault()?.Value.Value),
+            parameter.Attributes.OfType<ForClassMechanicAttribute>().FirstOrDefault()?.Mechanic);
     }
 
     private static CatalogOptionType KindOf(Type type) => type switch

@@ -10,5 +10,6 @@ public static class BridgeServices
     public static IServiceCollection AddBridge(this IServiceCollection services, DashboardDatabases databases) =>
         services
             .AddSingleton(new CommandCatalogReader(databases.GamePath))
-            .AddScoped<CommandDesk>();
+            .AddScoped<CommandDesk>()
+            .AddScoped<PlayMenus>();
 }

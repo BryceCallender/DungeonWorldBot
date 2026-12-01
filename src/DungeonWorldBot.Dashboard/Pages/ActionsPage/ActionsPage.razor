@@ -103,7 +103,7 @@
 
     // "Shapeshifting Quest", for commands.js to show only the commands for what the character picked has
     private static string MechanicsOf(Character character) =>
-        string.Join(' ', Enum.GetValues<ClassMechanic>().Where(character.Has));
+        string.Join(' ', character.MechanicsOf());
 
     // "dice-stats" reads as "Dice stats", and the DM's own as "DM"
     private static string Title(string group) =>

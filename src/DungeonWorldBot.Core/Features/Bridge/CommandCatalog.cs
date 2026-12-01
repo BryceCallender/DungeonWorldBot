@@ -33,6 +33,8 @@ public record CatalogChoice(string Name, string Value);
 /// <param name="Name">The option's name as in Discord, e.g. "merge-with", which is also what the command is given it by.</param>
 /// <param name="Default">What it is when left out, as text, if it has a default worth showing.</param>
 /// <param name="Suggests">Whether the bot suggests values for it (Discord's autocomplete), like the forms a character knows.</param>
+/// <param name="Mechanic">What a character needs for it to be any use to them, like Appetites for a move's appetite to
+/// pursue (see <see cref="ForClassMechanicAttribute"/>), or null when it's for everyone.</param>
 public record CatalogOption(
     string Name,
     string Description,
@@ -42,7 +44,8 @@ public record CatalogOption(
     IReadOnlyList<CatalogChoice> Choices,
     bool Suggests,
     double? Min = null,
-    double? Max = null);
+    double? Max = null,
+    ClassMechanic? Mechanic = null);
 
 /// <param name="Path">Its path as typed in Discord without the slash, e.g. "shapeshift into".</param>
 /// <param name="Group">The top of its path, e.g. "shapeshift", which the dashboard groups commands by.</param>

@@ -41,7 +41,7 @@ public class MoveCommand(
     public Task<IResult> HackAndSlashAsync(
         [Description(BonusDescription)] int bonus = 0,
         [Description(PreparedDescription)] bool prepared = false,
-        [Description(AppetiteDescription)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null,
+        [Description(AppetiteDescription)] [ForClassMechanic(ClassMechanic.Appetites)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null,
         [Description(TargetDescription)] [AutocompleteProvider(TargetAutocomplete.ID)] string? target = null,
         [Option(DamageService.ExtraOption)] [Description(DamageService.ExtraDescription)] int extraDamage = 0)
         => MakeStatMoveAsync(BasicMoves.HackAndSlash, StatType.Str, bonus, target, extraDamage, prepared: prepared, appetite: pursuing);
@@ -52,7 +52,7 @@ public class MoveCommand(
     public Task<IResult> VolleyAsync(
         [Description(BonusDescription)] int bonus = 0,
         [Description(PreparedDescription)] bool prepared = false,
-        [Description(AppetiteDescription)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null,
+        [Description(AppetiteDescription)] [ForClassMechanic(ClassMechanic.Appetites)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null,
         [Description(TargetDescription)] [AutocompleteProvider(TargetAutocomplete.ID)] string? target = null,
         [Option(DamageService.ExtraOption)] [Description(DamageService.ExtraDescription)] int extraDamage = 0)
         => MakeStatMoveAsync(BasicMoves.Volley, StatType.Dex, bonus, target, extraDamage, prepared: prepared, appetite: pursuing);
@@ -65,7 +65,7 @@ public class MoveCommand(
         StatType stat,
         [Description(BonusDescription)] int bonus = 0,
         [Description(PreparedDescription)] bool prepared = false,
-        [Description(AppetiteDescription)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
+        [Description(AppetiteDescription)] [ForClassMechanic(ClassMechanic.Appetites)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
         => MakeStatMoveAsync(BasicMoves.DefyDanger, stat, bonus, prepared: prepared, appetite: pursuing);
 
     [Command("defend")]
@@ -74,7 +74,7 @@ public class MoveCommand(
     public Task<IResult> DefendAsync(
         [Description(BonusDescription)] int bonus = 0,
         [Description(PreparedDescription)] bool prepared = false,
-        [Description(AppetiteDescription)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
+        [Description(AppetiteDescription)] [ForClassMechanic(ClassMechanic.Appetites)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
         => MakeStatMoveAsync(BasicMoves.Defend, StatType.Con, bonus, prepared: prepared, appetite: pursuing);
 
     [Command("spout-lore")]
@@ -83,7 +83,7 @@ public class MoveCommand(
     public Task<IResult> SpoutLoreAsync(
         [Description(BonusDescription)] int bonus = 0,
         [Description(PreparedDescription)] bool prepared = false,
-        [Description(AppetiteDescription)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
+        [Description(AppetiteDescription)] [ForClassMechanic(ClassMechanic.Appetites)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
         => MakeStatMoveAsync(BasicMoves.SpoutLore, StatType.Int, bonus, prepared: prepared, appetite: pursuing);
 
     [Command("discern-realities")]
@@ -92,7 +92,7 @@ public class MoveCommand(
     public Task<IResult> DiscernRealitiesAsync(
         [Description(BonusDescription)] int bonus = 0,
         [Description(PreparedDescription)] bool prepared = false,
-        [Description(AppetiteDescription)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
+        [Description(AppetiteDescription)] [ForClassMechanic(ClassMechanic.Appetites)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
         => MakeStatMoveAsync(BasicMoves.DiscernRealities, StatType.Wis, bonus, prepared: prepared, appetite: pursuing);
 
     [Command("parley")]
@@ -101,7 +101,7 @@ public class MoveCommand(
     public Task<IResult> ParleyAsync(
         [Description(BonusDescription)] int bonus = 0,
         [Description(PreparedDescription)] bool prepared = false,
-        [Description(AppetiteDescription)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
+        [Description(AppetiteDescription)] [ForClassMechanic(ClassMechanic.Appetites)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
         => MakeStatMoveAsync(BasicMoves.Parley, StatType.Cha, bonus, prepared: prepared, appetite: pursuing);
 
     [Command("aid")]
@@ -112,7 +112,7 @@ public class MoveCommand(
         IUser user,
         [Description(BonusDescription)] int bonus = 0,
         [Description(PreparedDescription)] bool prepared = false,
-        [Description(AppetiteDescription)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
+        [Description(AppetiteDescription)] [ForClassMechanic(ClassMechanic.Appetites)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null)
     {
         var character = await GetOwnCharacterAsync();
         if (character is null)
@@ -144,7 +144,7 @@ public class MoveCommand(
         string move,
         [Description(BonusDescription)] int bonus = 0,
         [Description(PreparedDescription)] bool prepared = false,
-        [Description(AppetiteDescription)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null,
+        [Description(AppetiteDescription)] [ForClassMechanic(ClassMechanic.Appetites)] [AutocompleteProvider(AppetiteAutocomplete.ID)] string? pursuing = null,
         [Description("Roll with a different stat than usual, if a move lets you")]
         StatType? stat = null,
         [Option(DamageService.ExtraOption)] [Description(DamageService.ExtraDescription + ", if the move deals damage")]

@@ -24,7 +24,7 @@ public enum MoveRequestKind
 }
 
 /// <summary>
-/// A move someone made on the dashboard, from a fight's scene or their character's sheet. The dashboard can't roll it or
+/// A move someone made on the dashboard, from a fight's scene. The dashboard can't roll it or
 /// reach Discord, so it only asks, and the bot rolls it by the same rules as its commands and tells game chat a moment
 /// later.
 /// </summary>
@@ -37,7 +37,7 @@ public class MoveRequest
     public int ID { get; set; }
 
     /// <summary>
-    /// The fight it was made from, or null for a move rolled from a character's sheet, as /move is rolled in Discord.
+    /// The fight it was made from, or null for a move made outside one, rolled as /move is in Discord.
     /// </summary>
     public int? EncounterID { get; set; }
 

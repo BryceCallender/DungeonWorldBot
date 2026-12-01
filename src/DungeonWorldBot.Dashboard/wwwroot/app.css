@@ -161,6 +161,11 @@ main > p.empty { margin: 0 0 2rem; }
 .stat-value { font-size: .7rem; color: var(--muted); }
 
 .stat.debilitated { background: var(--warn-soft); }
+
+/* A stat the viewer can roll: a button, lit in the class color on hover */
+button.stat.rollable { border: 1px solid transparent; font: inherit; color: inherit; cursor: pointer; }
+button.stat.rollable:hover { border-color: var(--class); }
+button.stat.rollable:focus-visible { outline: 2px solid var(--class); outline-offset: 1px; }
 .stat.debilitated .stat-mod { color: var(--critical-text); }
 
 /* Character sheet */
@@ -315,6 +320,24 @@ details > .small { margin-top: .4rem; }
 .jump a:hover { color: var(--text); }
 .jump a[aria-current] { color: var(--text); border-bottom-color: var(--accent); }
 
+/* On a wide screen the sheet's sections run down its left side, kept in view, the open one marked */
+@media (min-width: 1100px) {
+    .sheet-layout { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+    .sheet-layout > .jump {
+        top: 1rem;
+        flex-direction: column;
+        align-items: stretch;
+        gap: .15rem;
+        margin: 0;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+    }
+    .sheet-layout > .jump a { padding: .5rem .75rem; border-bottom: 0; border-left: 2px solid transparent; border-radius: 0 8px 8px 0; }
+    .sheet-layout > .jump a[aria-current] { border-left-color: var(--accent); background: var(--surface); }
+    html:has(.sheet-layout) { scroll-padding-top: 1rem; }
+}
+
 /* Any page with the bar: jumping to a section (a tab, a #link, coming back from a form) stops below it, not under it */
 html:has(.jump) { scroll-padding-top: 3.5rem; }
 
@@ -421,6 +444,12 @@ ul.moves li.owned { box-shadow: inset 3px 0 0 var(--good); }
 .hp-label > span:first-child { display: inline-flex; align-items: center; gap: .3rem; }
 
 .section-title { margin-top: 2rem; }
+
+/* Read out, not shown: a page's heading where the page's first card already says what it is */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The home page is the session bar's whole story (TonightCard), so it isn't said twice */
+main:has(.tonight) .session-bar { display: none; }
 
 @media (max-width: 600px) {
     .wide ul.moves { grid-template-columns: 1fr; }
@@ -575,6 +604,8 @@ ul.moves li.owned { box-shadow: inset 3px 0 0 var(--good); }
 .desk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
 .desk-card { display: flex; flex-direction: column; gap: .75rem; box-shadow: inset 0 4px 0 var(--muted); }
 .desk-card.defeated { opacity: .6; }
+/* One at a time beside a list (ListDetail), so its name can be bigger */
+.ld-details > .desk-card .member-head h2 { font-size: 1.5rem; }
 .desk-card .member-head { gap: .5rem; }
 .desk-card .member-head h2 { min-width: 0; overflow-wrap: anywhere; }
 .desk-line { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
@@ -959,6 +990,33 @@ button.command.runnable:hover { border-color: var(--class, var(--accent)); }
 .reply-code { margin: 0; padding: .45rem .6rem; border-radius: 6px; background: var(--surface); font-size: .85rem; white-space: pre-wrap; }
 .command-dialog .check input { width: auto; }
 
+/* A move (commands.js): its stat by its name, the target as big buttons, a bonus stepped up or down, the rest folded
+   away, then what the bot said, and one wide button to roll */
+.move-note { color: var(--accent); font-size: .95rem; font-weight: 700; }
+.move-note:empty { display: none; }
+.move-sheet .modal-body { display: flex; flex-direction: column; }
+.move-sheet .command-discord { margin-top: -.6rem; }
+.move-sheet .command-reply { order: 1; }
+.move-sheet .modal-actions { order: 2; }
+.move-sheet [data-command-submit] { flex: 1; min-height: 3.25rem; font-size: 1.1rem; font-weight: 700; }
+.move-sheet [data-command-submit]:disabled { opacity: .6; }
+
+.suggestions.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .4rem; }
+.suggestions.picks .chip.suggestion { min-height: 2.75rem; padding: .4rem .7rem; border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: .9rem; font-weight: 600; text-align: left; }
+.suggestions.picks .chip.suggestion.on { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+.stepper { display: flex; align-items: center; gap: .4rem; }
+.stepper .tool { width: 2.75rem; height: 2.75rem; padding: 0; font-size: 1.2rem; font-weight: 700; }
+.command-dialog .stepper input.filter { width: 4.5rem; text-align: center; font-weight: 700; }
+
+.more-options > summary { cursor: pointer; padding: .35rem 0; color: var(--muted); font-weight: 600; }
+.more-options[open] { display: flex; flex-direction: column; gap: .8rem; }
+
+/* On a phone it comes up from the bottom, the roll button under a thumb */
+@media (max-width: 640px) {
+    .command-dialog.move-sheet { margin: auto 0 0; width: 100vw; max-width: 100vw; max-height: 90dvh; border-radius: 16px 16px 0 0; }
+}
+
 /* The Play button on every page (QuickActions): floating at the bottom right, over scenes too, opening a sheet of what
    the viewer can do right now down the right side (or up from the bottom on a phone) */
 .quick-launch {
@@ -988,19 +1046,86 @@ button.command.runnable:hover { border-color: var(--class, var(--accent)); }
     max-height: 100dvh;
     border-radius: 14px 0 0 14px;
 }
+/* Docked beside the page on a wide screen (commands.js): a column down the right, the page narrowed to leave room for
+   it rather than covered, and the Play button's job done by the panel's own × */
+:root { --dock-width: 24rem; }
+.quick-sheet[open]:not(:modal) {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 45;
+    width: var(--dock-width);
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+}
+body.play-docked { padding-right: var(--dock-width); }
+body.play-docked .quick-launch { display: none; }
+
+/* While docked, the first nine moves can be opened by their number, shown in a corner of each */
+body.play-docked .play-moves button.command.runnable[data-key] { position: relative; padding-right: 1.8rem; }
+body.play-docked .play-moves button.command.runnable[data-key]::after {
+    content: attr(data-key);
+    position: absolute;
+    top: .45rem;
+    right: .5rem;
+    display: grid;
+    place-items: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font: .65rem ui-monospace, "SF Mono", Menlo, monospace;
+    color: var(--muted);
+}
+
 .quick-sheet .modal-head { padding: .8rem 1.2rem; }
 .quick-sheet .modal-head select { flex: 1; }
 .quick-body { display: block; padding-bottom: 1.4rem; }
 .quick-panel { display: flex; flex-direction: column; gap: .75rem; }
-.quick-panel .guide-steps h3, .quick-group { margin: .4rem 0 .35rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+:is(.quick-panel, .play-moves) .guide-steps h3, .quick-group { margin: .4rem 0 .35rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .quick-heading { margin: .6rem 0 0; padding-top: .8rem; border-top: 1px solid var(--border); font-size: 1rem; }
 .quick-who { display: flex; flex-direction: column; gap: .35rem; }
 .quick-name { font-weight: 700; font-size: 1.1rem; color: var(--class-text); text-decoration: none; }
 .quick-more { align-self: flex-start; text-decoration: none; }
 @media (max-width: 640px) {
     .quick-sheet { margin: auto 0 0; width: 100vw; max-width: 100vw; height: 85dvh; border-radius: 14px 14px 0 0; }
-    .quick-launch { right: .8rem; bottom: .8rem; }
+    /* The tab bar's Play button opens it instead (TabBar) */
+    .quick-launch { display: none; }
 }
+/* The palette's results (palette.js builds them, so they're styled here rather than in CommandPalette's own CSS):
+   each a row with its title, what it is or does, and where it's from at the end, the one picked by ↑ ↓ lit */
+.palette-section + .palette-section { margin-top: .35rem; }
+.palette-heading { margin: .45rem .65rem .25rem; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.palette-row {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: .75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .55rem .7rem;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.palette-row[aria-selected="true"] { background: var(--accent-soft); }
+.palette-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette-title mark { background: none; color: var(--accent); }
+.palette-detail, .palette-hint { font-size: .82rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette-hint { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .75rem; }
+.palette-empty { margin: 1rem; color: var(--muted); text-align: center; }
+@media (max-width: 640px) {
+    .palette-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .palette-detail { display: none; }
+}
+
 /* With sign-in off, the Actions page's commands that aren't for whoever's picked in "Act as" (commands.js) */
 .not-theirs { display: none !important; }
 
@@ -1026,29 +1151,71 @@ button.command.runnable .note { font-weight: 600; font-size: .8rem; color: var(-
 .command-discord:empty { display: none; }
 .command-discord { margin-top: -.6rem; font-family: var(--mono, ui-monospace, monospace); }
 
-/* The Play panel's one-tap 2d6 */
-.quick-roll {
-    display: inline-flex;
-    align-items: center;
+/* The Play panel's moves: big tiles two to a row, the move's name over what it adds to the roll, in the class color */
+.play-moves .guide-steps .guide-commands, .quick-rest .guide-commands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.play-moves button.command.runnable, .quick-rest button.command.runnable {
+    flex-direction: column;
+    align-items: flex-start;
     justify-content: center;
-    gap: .5rem;
-    width: 100%;
-    padding: .75rem 1rem;
-    border: 0;
-    border-radius: 10px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font: inherit;
-    font-size: 1.05rem;
-    font-weight: 700;
+    gap: .1rem;
+    min-height: 3.4rem;
+    padding: .5rem .75rem;
+    border-radius: 12px;
+    background: var(--surface-2);
+    white-space: normal;
+    text-align: left;
     cursor: pointer;
 }
-.quick-roll:hover { opacity: .92; }
-.quick-roll .icon { width: 20px; height: 20px; }
+.play-moves button.command.runnable:hover, .quick-rest button.command.runnable:hover { border-color: var(--class); }
+.play-moves button.command.runnable .command-title, .quick-rest button.command.runnable .command-title { font-size: .95rem; color: var(--text); }
+.play-moves button.command.runnable .note, .quick-rest button.command.runnable .note { color: var(--class-text); }
+
+/* On a sheet the tiles have room for more to a row */
+.sheet .play-moves { display: flex; flex-direction: column; gap: 1rem; }
+.sheet .play-moves .guide-steps .guide-commands { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+.sheet .quick-resources { max-width: 34rem; }
+
+/* Fight mode (FightStrip): the fight's name, its enemies in a row to scroll through, a tap per hit taken and the last
+   thing that happened, marked down the side in the critical color */
+.fight-strip { display: flex; flex-direction: column; gap: .7rem; padding: .8rem .9rem; border: 1px solid color-mix(in srgb, var(--critical) 40%, var(--border)); border-radius: 12px; background: color-mix(in srgb, var(--critical) 7%, var(--surface)); }
+.fight-head { display: flex; align-items: center; gap: .45rem; color: var(--critical-text); }
+.fight-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fight-head a { flex: none; font-size: .85rem; text-decoration: none; }
+.fight-enemies { display: flex; gap: .45rem; margin: 0; padding: 0 0 .15rem; list-style: none; overflow-x: auto; scrollbar-width: thin; }
+.fight-enemies li { flex: 0 0 8.5rem; display: flex; flex-direction: column; gap: .3rem; padding: .5rem .6rem; border-radius: 10px; background: var(--surface-2); }
+.fight-enemies li.defeated { opacity: .5; }
+.fight-enemy-name { font-weight: 600; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fight-enemies .chip { align-self: flex-start; }
+.fight-hits { display: flex; flex-direction: column; gap: .35rem; }
+.fight-hits .quick-group { margin: 0; }
+.fight-hit-buttons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .35rem; }
+.fight-hit-buttons .tool { min-height: 2.6rem; padding: 0; border-color: color-mix(in srgb, var(--critical) 35%, var(--border)); color: var(--critical-text); font-weight: 700; }
+.fight-latest { margin: 0; padding-top: .55rem; border-top: 1px solid var(--border); }
+
+/* A resource: its name and what it's for, then − its count + */
+.quick-resources { display: flex; flex-direction: column; gap: .4rem; }
+.resource-counter { display: flex; align-items: center; gap: .5rem; padding: .5rem .6rem .5rem .8rem; border: 1px solid var(--border); border-radius: 12px; }
+.resource-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.resource-name .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resource-counter .tool { width: 2.6rem; height: 2.6rem; padding: 0; font-size: 1.2rem; font-weight: 700; }
+.resource-counter .tool:disabled { opacity: .4; cursor: default; }
+.resource-value { min-width: 1.6rem; text-align: center; font-size: 1.15rem; }
+
+/* Any die in one tap, a plain 2d6 first, and whatever's typed like 3d6+1 */
+.quick-dice-section { display: flex; flex-direction: column; gap: .5rem; padding-top: .8rem; border-top: 1px solid var(--border); }
+.quick-dice-section .quick-group { margin: 0; }
 .quick-dice { display: flex; flex-wrap: wrap; gap: .35rem; }
-.quick-dice > .tool { min-width: 2.9rem; padding: .4rem .6rem; font-weight: 600; }
+.quick-dice > .tool { min-width: 2.9rem; min-height: 2.6rem; padding: .4rem .6rem; font-weight: 600; }
+.quick-2d6 { display: inline-flex; align-items: center; gap: .35rem; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.quick-2d6:hover { opacity: .92; color: var(--on-accent); }
+.quick-2d6 .icon { width: 16px; height: 16px; }
 .quick-custom { display: flex; gap: .35rem; flex: 1 1 9rem; }
 .quick-custom .filter { width: auto; flex: 1; min-width: 0; }
+
+/* What the bot said, big enough to read across the table, tinted with its embed's color (how the roll went), in the
+   Play panel and on a move sheet */
+:is(.quick-result, .move-sheet .command-reply) .reply-embed { padding: .75rem .9rem; border-radius: 10px; background: color-mix(in srgb, var(--embed, var(--border)) 14%, var(--surface)); }
+:is(.quick-result, .move-sheet .command-reply) .reply-title { font-size: 1.05rem; }
 
 /* The Play panel's "Everything else", folded away under what's played mid-fight */
 .quick-rest { border-top: 1px solid var(--border); padding-top: .6rem; }

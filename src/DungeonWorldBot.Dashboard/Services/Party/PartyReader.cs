@@ -72,6 +72,24 @@ public class PartyReader(
     }
 
     /// <summary>
+    /// The fight going on that a character is in (see <see cref="EncounterService.FightFor"/>), with what happened in
+    /// it last, or null if there isn't one or the database predates encounters.
+    /// </summary>
+    public async Task<CurrentFight?> GetFightForAsync(Snowflake characterID)
+    {
+        try
+        {
+            if (await encounterService.GetForAsync(characterID) is not { } fight)
+                return null;
+            return new CurrentFight(fight, (await encounterService.GetActionsAsync(fight)).LastOrDefault());
+        }
+        catch (SqliteException e) when (e.IsMissingSchema())
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// A character by name as it appears in addresses ("mr-hatter"), or by Discord ID for older links.
     /// </summary>
     public async Task<CharacterView?> GetCharacterAsync(string nameOrId)

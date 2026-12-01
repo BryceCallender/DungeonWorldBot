@@ -104,7 +104,6 @@ IEndpointConventionBuilder[] membersOnly =
     app.MapCanvasEndpoints(),
     app.MapMapEndpoints(),
     app.MapCharacterJournalEndpoints(),
-    app.MapSheetRollEndpoints(),
     app.MapCommandEndpoints(),
     app.MapPortraitEndpoints(),
     app.MapEncounterEndpoints(),

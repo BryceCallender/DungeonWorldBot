@@ -34,24 +34,23 @@
 .member-foot { display: flex; flex-wrap: wrap; gap: .9rem; margin-top: auto; padding-top: .5rem; border-top: 1px solid var(--border); }
 
 
-/* Callouts at the top: each one names who needs attention, striped by how urgent it is */
-.alerts {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: .75rem;
-    margin-top: 1rem;
-}
+/* Tonight's game beside who needs attention, side by side when there's room */
+.home-top { display: flex; flex-wrap: wrap; gap: 1rem; align-items: stretch; }
+.home-top ::deep .tonight { flex: 999 1 30rem; min-width: 0; }
 
-.alert { --tone: var(--muted); display: flex; flex-direction: column; gap: .35rem; padding: .75rem .9rem; box-shadow: inset 3px 0 0 var(--tone); }
-.alert.critical { --tone: var(--critical); --tone-text: var(--critical-text); background: color-mix(in srgb, var(--critical) 6%, var(--surface)); }
+/* Who needs something, one row each, marked down the side by how urgent it is */
+.attention { flex: 1 1 20rem; display: flex; flex-direction: column; gap: .6rem; }
+.attention-head { display: flex; flex-direction: column; gap: .35rem; padding-bottom: .6rem; border-bottom: 1px solid var(--border); }
+.attention-head h2 { margin: 0; }
+
+.alert { --tone: var(--muted); display: flex; flex-direction: column; gap: .3rem; margin: 0; padding: .1rem 0 .1rem .75rem; box-shadow: inset 3px 0 0 var(--tone); }
+.alert.critical { --tone: var(--critical); --tone-text: var(--critical-text); }
 .alert.low { --tone: var(--low); --tone-text: var(--low-text); }
 .alert.accent { --tone: var(--accent); }
 .alert.good { --tone: var(--good); }
-.alert.party-hp { --tone: var(--heart); justify-content: center; }
 
-.alert-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.alert-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; }
 .alert-head .tile-label { color: var(--tone-text, var(--tone)); }
-.alert-head strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 
 .alert ::deep .chip.critical { background: var(--warn-soft); color: var(--critical-text); }
 .alert ::deep .chip.low { background: color-mix(in srgb, var(--low) 18%, transparent); color: var(--low-text); }

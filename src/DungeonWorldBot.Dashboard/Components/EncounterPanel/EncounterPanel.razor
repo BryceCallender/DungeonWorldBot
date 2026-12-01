@@ -101,6 +101,7 @@
                                 <summary>@Head(enemy)</summary>
                                 @Details(enemy)
                             </details>
+                            @Track(enemy)
                         }
                         else
                         {
@@ -244,6 +245,10 @@
                             }
                             <span class="muted">@Count(line)</span>
                         </div>
+                        @if (HpOf(line) is { } hp)
+                        {
+                            <span class="spotlight-hp">@hp</span>
+                        }
                         @if (line.Last is { } last)
                         {
                             <ActionParts Action="last" Title="@($"{last.At.ToLocalTime():t}: {last.Summary}")" />
@@ -253,6 +258,32 @@
             </ol>
         </div>;
 
+    // A hit takes their armor off it, as the enemies page's form does and as /enemy damage does in Discord
+    private static readonly int[] Hits = [1, 2, 3, 4, 6];
+
+    // For whoever runs the fight: the enemy's HP always in view, a tap for each hit it takes and one to heal it (app.js
+    // sends them, then brings the panel up to date)
+    private static RenderFragment Track(Enemy enemy) =>
+        @<div class="enemy-track">
+            <HealthBar Current="enemy.CurrentHP" Max="enemy.MaxHP" />
+            @if (enemy.Condition != EnemyCondition.Defeated)
+            {
+                <div class="enemy-hits" role="group" aria-label="@($"Change {enemy.Name}'s HP")">
+                    @foreach (var hit in Hits)
+                    {
+                        <button type="button" class="tool" data-enemy-hp="@enemy.ID" data-change="damage" data-amount="@hit"
+                                aria-label="@($"Hit {enemy.Name} for {hit}")" title="Less armor @enemy.Armor">−@hit</button>
+                    }
+                    <button type="button" class="tool heal" data-enemy-hp="@enemy.ID" data-change="heal" data-amount="1"
+                            aria-label="@($"Heal {enemy.Name} by 1")">+1</button>
+                </div>
+            }
+        </div>;
+
+    // A character's HP beside their name in the spotlight, for any fighter with some
+    private string? HpOf(SpotlightLine line) =>
+        line.CharacterID is { } id && _party.FirstOrDefault(c => c.Character.ID == id) is { MaxHP: > 0 } c ? $"{c.CurrentHP}/{c.MaxHP} HP" : null;
+
     private static RenderFragment Head(Enemy enemy) =>
         @<span class="enemy-row">
             <span class="name">@enemy.Name</span>
@@ -261,7 +292,6 @@
 
     private static RenderFragment Details(Enemy enemy) =>
         @<div class="enemy-details">
-            <HealthBar Current="enemy.CurrentHP" Max="enemy.MaxHP" />
             <div class="enemy-stats">
                 <span title="Armor"><Icon Name="shield" />@enemy.Armor</span>
                 @if (enemy.Damage is not null)

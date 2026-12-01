@@ -1,0 +1,44 @@
+/* Near the top of the screen, like a search box dropped down, rather than centred like a form */
+.palette {
+    margin: 12vh auto auto;
+    width: min(38rem, calc(100vw - 2rem));
+    max-height: 70dvh;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 24px 60px rgb(0 0 0 / .45);
+}
+.palette[open] { display: flex; flex-direction: column; }
+.palette::backdrop { background: rgb(0 0 0 / .45); }
+
+.palette-search { display: flex; align-items: center; gap: .6rem; padding: .85rem 1rem; border-bottom: 1px solid var(--border); color: var(--muted); }
+.palette-search ::deep .icon { width: 18px; height: 18px; flex: none; }
+.palette-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 1.05rem; outline: none; }
+.palette-search input::-webkit-search-cancel-button { display: none; }
+
+.palette-results { flex: 1; min-height: 0; overflow-y: auto; padding: .35rem; }
+
+.palette-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; padding: .55rem 1rem; border-top: 1px solid var(--border); }
+.palette-foot a { margin-left: auto; text-decoration: none; }
+
+kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.3rem;
+    height: 1.3rem;
+    margin-right: .15rem;
+    padding: 0 .3rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font: .7rem ui-monospace, "SF Mono", Menlo, monospace;
+    color: var(--muted);
+}
+
+/* On a phone it's the whole screen, the keyboard up under it */
+@media (max-width: 640px) {
+    .palette { margin: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+    .palette-foot span { display: none; }
+}

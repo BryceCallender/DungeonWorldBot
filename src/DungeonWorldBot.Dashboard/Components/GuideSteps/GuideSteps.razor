@@ -5,7 +5,7 @@
 @* Numbered steps, each with the bot commands that do it: a class's guide or someone else's character, as slash
    commands to copy into Discord; or, for whoever plays the character, buttons that run them (commands.js), called by
    their plain titles, like "Change shape", with what they're picked for, like a move's name, first *@
-<ol class="guide-steps">
+<ol class="guide-steps @(Compact ? "compact" : null)">
     @foreach (var step in Steps)
     {
         <li>
@@ -22,7 +22,7 @@
                     {
                         var title = TitleOf(command);
                         <button type="button" class="command runnable" data-run-command="@PathOf(command)" data-run-as="@runAs"
-                                data-run-pick="@command.Pick" title="@Describe(command.Pick, title, command.Note)"><span class="command-title">@(command.Pick ?? title)</span>@if (command.Pick is not null)
+                                data-run-pick="@command.Pick" data-run-note="@command.Note" title="@Describe(command.Pick, title, command.Note)"><span class="command-title">@(command.Pick ?? title)</span>@if (command.Pick is not null)
                         {
                             <span class="pick">@title</span>
                         }@if (command.Note is { } note)
