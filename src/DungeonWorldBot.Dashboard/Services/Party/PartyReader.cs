@@ -27,6 +27,12 @@ public class PartyReader(
     INpcService npcService,
     IEncounterService encounterService)
 {
+    /// <summary>
+    /// Who a player is playing: see <see cref="PlayedCharacters.Of"/>.
+    /// </summary>
+    public async Task<PlayedCharacters> PlayedByAsync(ulong userID) =>
+        PlayedCharacters.Of(await characterService.GetCharacterNamesAsync(), userID);
+
     public async Task<IReadOnlyList<CharacterView>> GetPartyAsync() =>
         (await characterService.GetCharactersAsync())
             .OrderBy(c => c.Name)
@@ -58,6 +64,24 @@ public class PartyReader(
         try
         {
             return await encounterService.GetOnSceneAsync(sceneID);
+        }
+        catch (SqliteException e) when (e.IsMissingSchema())
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The fight going on that a character is in (see <see cref="EncounterService.FightFor"/>), with what happened in
+    /// it last, or null if there isn't one or the database predates encounters.
+    /// </summary>
+    public async Task<CurrentFight?> GetFightForAsync(Snowflake characterID)
+    {
+        try
+        {
+            if (await encounterService.GetForAsync(characterID) is not { } fight)
+                return null;
+            return new CurrentFight(fight, (await encounterService.GetActionsAsync(fight)).LastOrDefault());
         }
         catch (SqliteException e) when (e.IsMissingSchema())
         {

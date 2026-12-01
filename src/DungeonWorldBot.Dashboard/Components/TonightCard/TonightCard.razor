@@ -1,0 +1,59 @@
+@namespace DungeonWorldBot.Dashboard.Components
+@using DungeonWorldBot.Dashboard.Models.Sessions
+@using DungeonWorldBot.Dashboard.Services.Scenes
+@using DungeonWorldBot.Dashboard.Services.Sessions
+@inject SessionReader Sessions
+@inject CanvasStore Scenes
+@* The top of the home page: the night being played (or the last one, between sessions) and the scene the party was
+   last in, a tap from opening it or playing. Takes the session bar's place on this page. *@
+<section class="card tonight">
+    @if (_session is { } s)
+    {
+        <div class="tonight-line">
+            @if (s.Live)
+            {
+                <Chip Kind="good"><i class="live-dot"></i>Going on now</Chip>
+            }
+            else
+            {
+                <span class="tile-label">Last time</span>
+            }
+            <span class="small">@Recap(s)</span>
+        </div>
+        <h2 class="tonight-title"><a href="@s.Url">@(s.Session.Title ?? s.Name)</a></h2>
+    }
+    else
+    {
+        <h2 class="tonight-title">No sessions yet</h2>
+        <p class="small">Start one in Discord with /session start.</p>
+    }
+
+    @if (_scene is { } scene)
+    {
+        <div class="tonight-scene">
+            <div class="tonight-scene-text">
+                <span class="tile-label">@(scene.Kind == CanvasKind.Encounter ? "Latest fight" : "Latest scene")</span>
+                <strong>@scene.Name</strong>
+            </div>
+            <a class="tool create" href="scene/@CanvasIds.Encode(scene.ID)">Open scene</a>
+            <button type="button" class="tool" data-quick-open aria-haspopup="dialog"><Icon Name="dice" />Play</button>
+        </div>
+    }
+</section>
+
+@code {
+    private SessionSummary? _session;
+    private Canvas? _scene;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _session = await Sessions.GetCurrentAsync() ?? (await Sessions.GetAllAsync()).FirstOrDefault();
+        _scene = (await Scenes.ListAsync()).FirstOrDefault();
+    }
+
+    // "Session 11 · 12 rolls · 83% hit"
+    private static string Recap(SessionSummary s) =>
+        s.Recap.Rolls > 0
+            ? $"Session {s.Number} · {Plural(s.Recap.Rolls, "roll")} · {s.Recap.Hits * 100 / s.Recap.Rolls}% hit"
+            : $"Session {s.Number}";
+}

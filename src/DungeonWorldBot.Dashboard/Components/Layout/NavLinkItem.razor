@@ -1,0 +1,26 @@
+@namespace DungeonWorldBot.Dashboard.Components.Layout
+@using DungeonWorldBot.Dashboard.Models.Layout
+@* A link in the site's navigation, marked as the current page while it's open (or one under it, like a character under
+   the party), with its icon first when it has one and ShowIcon asks for it *@
+<a href="@Item.Href" class="@NavLinks.Active(_current)" aria-current="@(_current ? "page" : null)">
+    @if (ShowIcon && Item.Icon is { } icon)
+    {
+        <Icon Name="@icon" />
+    }
+    <span>@Item.Label</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public NavItem Item { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public string Path { get; set; } = "";
+
+    [Parameter]
+    public bool ShowIcon { get; set; }
+
+    private bool _current;
+
+    protected override void OnParametersSet() => _current = Item.Matches(Path);
+}

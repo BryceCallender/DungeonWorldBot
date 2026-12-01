@@ -18,9 +18,18 @@
 
     private int CurrentHP => View?.CurrentHP ?? Current;
     private int MaxHP => View?.MaxHP ?? Max;
-    private double Percent => MaxHP <= 0 ? 0 : Math.Clamp(CurrentHP / (double)MaxHP * 100, 0, 100);
 
-    private string Band => Percent switch
+    private string Band => BandOf(CurrentHP, MaxHP);
+
+    /// <summary>
+    /// How full the bar is, from 0 to 100.
+    /// </summary>
+    public static double PercentOf(int current, int max) => max <= 0 ? 0 : Math.Clamp(current / (double)max * 100, 0, 100);
+
+    /// <summary>
+    /// The bar's fill: "good" over half, "low" over a quarter, else "critical", for any small bar of HP to match.
+    /// </summary>
+    public static string BandOf(int current, int max) => PercentOf(current, max) switch
     {
         > 50 => "good",
         > 25 => "low",

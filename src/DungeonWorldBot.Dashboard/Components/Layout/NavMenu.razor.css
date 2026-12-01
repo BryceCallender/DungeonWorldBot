@@ -1,0 +1,51 @@
+/* A top bar menu: its name like a tab, with a small caret, and its links in a box hanging under it */
+.nav-menu { position: relative; }
+
+.nav-menu summary {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .35rem .75rem;
+    border-radius: 999px;
+    color: var(--muted);
+    white-space: nowrap;
+    list-style: none;
+    cursor: pointer;
+}
+.nav-menu summary::-webkit-details-marker { display: none; }
+.nav-menu summary::after {
+    content: "";
+    width: .38rem;
+    height: .38rem;
+    margin-top: -.2rem;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    opacity: .8;
+}
+.nav-menu summary:hover, .nav-menu[open] summary { color: var(--text); }
+.nav-menu summary.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+.nav-pop {
+    position: absolute;
+    top: calc(100% + .5rem);
+    left: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    min-width: 11rem;
+    padding: .35rem;
+    border: 1px solid #ff8a3a44;
+    border-radius: 12px;
+    background: #1a110c;
+    box-shadow: 0 12px 30px rgb(0 0 0 / .45);
+    text-shadow: none;
+}
+.nav-pop ::deep a {
+    padding: .5rem .75rem;
+    border-radius: 8px;
+    color: var(--text);
+    text-decoration: none;
+}
+.nav-pop ::deep a:hover { background: rgb(255 255 255 / .06); }
+.nav-pop ::deep a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }

@@ -1,0 +1,84 @@
+@namespace DungeonWorldBot.Dashboard.Components
+@inject Viewer Viewer
+@* The Play panel's fight mode, while the character is in a fight: its name and scene, the enemies (each's condition,
+   as players see it on the board, and its HP for whoever runs the game), a tap for each hit the character takes, and
+   the last thing that happened. A hit runs /character damage as them, so their armor comes off it as in Discord, then
+   commands.js reloads the panel with their HP. *@
+<section class="fight-strip" aria-label="Fight">
+    <div class="fight-head">
+        <Icon Name="sword" />
+        <strong>@Fight.Encounter.Name</strong>
+        @if (Fight.SceneUrl is { } scene)
+        {
+            <a href="@scene">Open scene →</a>
+        }
+    </div>
+
+    <ul class="fight-enemies">
+        @foreach (var enemy in Fight.Enemies)
+        {
+            <li class="@(enemy.Condition == EnemyCondition.Defeated ? "defeated" : null)">
+                <span class="fight-enemy-name">@enemy.Name</span>
+                @if (Viewer.CanRunGame)
+                {
+                    <HealthBar Current="enemy.CurrentHP" Max="enemy.MaxHP" />
+                }
+                else
+                {
+                    <Chip Kind="@($"condition {enemy.Condition.ToString().ToLowerInvariant()}")">@EnemyConditions.Describe(enemy.Condition)</Chip>
+                }
+            </li>
+        }
+    </ul>
+
+    <div class="fight-hits">
+        <h3 class="quick-group">Took a hit?</h3>
+        <div class="fight-hit-buttons">
+            @foreach (var hit in Hits)
+            {
+                <button type="button" class="tool" aria-label="Take @hit damage"
+                        data-run-command="character damage" data-run-as="@RunAs" data-run-pick="@hit"
+                        data-run-with="@With" data-run-now data-run-refresh>−@hit</button>
+            }
+            @* Any other amount, a roll like d8, or a type of damage, in the form *@
+            <button type="button" class="tool" aria-label="Take other damage" data-run-command="character damage" data-run-as="@RunAs">−…</button>
+        </div>
+        <span class="small">Armor @Character.Armor.Physical comes off physical hits.</span>
+    </div>
+
+    @if (Fight.Latest is { } latest)
+    {
+        <p class="fight-latest small"><strong>@latest.Actor</strong> @Describe(latest)</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public CurrentFight Fight { get; set; } = null!;
+
+    /// <summary>
+    /// Who's being played, who the hits land on.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public CharacterView Character { get; set; } = null!;
+
+    /// <summary>
+    /// Whose Discord ID the hits run as.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public ulong RunAs { get; set; }
+
+    // The hits taken most, before armor
+    private static readonly int[] Hits = [1, 2, 3, 4, 6];
+
+    // The command's other option, filled in for the tap (commands.js): whose character takes it
+    private string With => $$"""{"user":"{{Character.ID}}"}""";
+
+    // "Hack and Slash at Ghoul: 8, weak hit"
+    private static string Describe(EncounterAction action)
+    {
+        var target = action.Target is { } at ? $" at {at}" : "";
+        var result = string.Join(", ", new[] { action.Roll, action.Result }.OfType<string>());
+        return result.Length > 0 ? $"{action.Action}{target}: {result}" : $"{action.Action}{target}";
+    }
+}

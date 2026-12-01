@@ -116,3 +116,13 @@
 }
 
 .replay-link { text-decoration: none; text-align: center; }
+
+/* The DM's view of each enemy's HP, under its name: the bar, then a tap per hit and one to heal */
+.enemy-track { display: flex; flex-direction: column; gap: .35rem; padding: 0 .5rem .45rem; }
+.enemy-hits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .25rem; }
+.enemy-hits .tool { min-height: 1.9rem; padding: 0; font-size: .75rem; font-weight: 700; color: var(--critical-text); border-color: color-mix(in srgb, var(--critical) 30%, var(--border)); }
+.enemy-hits .tool.heal { color: var(--good-text); border-color: color-mix(in srgb, var(--good) 30%, var(--border)); }
+.enemy-hits .tool:disabled { opacity: .5; }
+.enemy-track ::deep .form-error { margin: 0; font-size: .75rem; }
+
+.spotlight-hp { font-size: .72rem; color: var(--muted); }

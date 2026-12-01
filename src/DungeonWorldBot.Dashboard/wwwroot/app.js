@@ -122,6 +122,9 @@ document.querySelector('.topbar nav a.active')?.scrollIntoView({ block: 'nearest
 // - otherwise the last one whose top has passed just under the bar,
 // - otherwise the last of all at the bottom of the page, or the first before any has reached the bar.
 // Looked up fresh each time, since live updates swap the page out from under it.
+// The gap jumping to a section leaves above it beside side links (scroll-padding-top, 1rem in app.css)
+const scrollMargin = 16;
+
 function markSection() {
     const bar = document.querySelector('.jump');
     if (!bar) return;
@@ -131,7 +134,9 @@ function markSection() {
         .filter(([a, section]) => section && new URL(a.href).pathname === location.pathname);
     if (links.length === 0) return;
 
-    const barBottom = bar.getBoundingClientRect().bottom;
+    // Where a section counts as reached: just under the bar when it runs across the top, or the top of the screen when
+    // it runs down the side (a character sheet on a wide screen), where its bottom is far down the page
+    const barBottom = getComputedStyle(bar).flexDirection === 'column' ? scrollMargin : bar.getBoundingClientRect().bottom;
     const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
     const target = links.find(([a]) => new URL(a.href).hash === location.hash);
     const targetTop = target?.[1].getBoundingClientRect().top;
@@ -322,6 +327,8 @@ const showsScenes = () => !!document.querySelector('[data-live-scenes]');
             markSection();
             document.title = next.title;
             pulse();
+            // For anything that keeps its own state on the page, like a roll waiting on the bot, to put it back
+            document.dispatchEvent(new Event('live-refreshed'));
         } catch {
             retrySoon();
         } finally {
@@ -437,6 +444,33 @@ const showsScenes = () => !!document.querySelector('[data-live-scenes]');
         }
     });
 
+    // The DM's quick hits and heals on an enemy (EncounterPanel), sent as the enemies page's HP form is, then the panel's
+    // brought up to date at once rather than when the live update comes. That form goes back to the enemies page, with
+    // any mistake in the address, so that's where it's read from.
+    document.addEventListener('click', async e => {
+        const button = e.target.closest('[data-enemy-hp]');
+        if (!button || button.disabled) return;
+        const enemy = button.dataset.enemyHp;
+        button.closest('[data-enemy]').querySelectorAll('[data-enemy-hp]').forEach(b => b.disabled = true);
+
+        const data = new FormData();
+        data.set('change', button.dataset.change);
+        data.set('amount', button.dataset.amount);
+        data.set('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '');
+        let error = null;
+        try {
+            const response = await fetch(`api/enemies/${enemy}/hp`, { method: 'POST', body: data, credentials: 'same-origin' });
+            error = response.ok ? new URL(response.url || location.href).searchParams.get('error') : "Couldn't change its HP.";
+        } catch {
+            error = "Couldn't reach the dashboard. Try again.";
+        }
+        await refresh();
+        if (!error) return;
+        const track = document.querySelector(`[data-enemy-id="${CSS.escape(enemy)}"] .enemy-track`);
+        track?.append(Object.assign(document.createElement('p'), { className: 'form-error', textContent: error }));
+        track?.querySelectorAll('[data-enemy-hp]').forEach(b => b.disabled = false);
+    });
+
     async function refreshPanel() {
         const panel = document.querySelector('[data-encounter-panel]');
         const fresh = (await fetchHtml(`api/scenes/${scene}/encounter/panel`)).querySelector('[data-encounter-panel]');
@@ -497,6 +531,98 @@ const showsScenes = () => !!document.querySelector('[data-live-scenes]');
     // Both are the game's: the board itself hears of changes to it through its own connection
     source.onmessage = e => { if (inGame(e)) { refresh(); changed(); } };
 })();
+
+// List and detail pages (ListDetail): without this script the card the address points at shows (CSS :target). With
+// it, picking an item shows its card here (data-shown) and puts it in the address without the jump down to it that
+// following the link would make, since beside the list it's already in view; on a phone, where the card is under the
+// list, it's scrolled to. The card in the address (as the forms send people back to it) shows as the page loads, and
+// again after a live update swaps the page out.
+const besideList = matchMedia('(min-width: 900px)');
+
+function showDetail(list, id) {
+    const cards = list.querySelector('.ld-details');
+    const shown = (id && cards.querySelector(`:scope > #${CSS.escape(id)}`)) || cards.firstElementChild;
+    cards.dataset.picked = '';
+    for (const card of cards.children) card.toggleAttribute('data-shown', card === shown);
+    for (const item of list.querySelectorAll('[data-detail]')) {
+        if (item.dataset.detail === shown?.id) item.setAttribute('aria-current', 'true');
+        else item.removeAttribute('aria-current');
+    }
+    return shown;
+}
+
+function markDetail() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    for (const list of document.querySelectorAll('[data-list-detail]')) showDetail(list, id);
+}
+
+document.addEventListener('click', e => {
+    const item = e.target.closest('[data-detail]');
+    if (!item || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    history.replaceState(history.state, '', item.href);
+    const shown = showDetail(item.closest('[data-list-detail]'), item.dataset.detail);
+    if (!besideList.matches) shown?.scrollIntoView({ block: 'start' });
+});
+window.addEventListener('hashchange', markDetail);
+document.addEventListener('live-refreshed', markDetail);
+markDetail();
+
+// The rulebook (RulesPage): typing and its kind buttons narrow the list to the rules that match, by anything in their
+// row or their card, those named for what's typed first. Typing opens the best match; a kind button keeps the card
+// open unless it's filtered out.
+function ruleRank(row, query) {
+    if (!query) return 0;
+    const name = row.querySelector('.ld-title').textContent.toLowerCase();
+    if (name.startsWith(query)) return 3;
+    return name.includes(query) ? 2 : 1;
+}
+
+function filterRules(book, typed = false) {
+    const query = book.querySelector('[data-rule-search]').value.trim().toLowerCase();
+    const kind = book.querySelector('[data-rule-kind][aria-pressed="true"]')?.dataset.ruleKind ?? '';
+    const list = book.querySelector('[data-list-detail]');
+    let shown = 0;
+    let best = null;
+    for (const row of list.querySelectorAll('[data-detail]')) {
+        row.dataset.text ??= `${row.textContent} ${document.getElementById(row.dataset.detail)?.textContent ?? ''}`.toLowerCase();
+        const match = (!kind || row.dataset.kind === kind) && (!query || row.dataset.text.includes(query));
+        row.hidden = !match;
+        if (!match) continue;
+        shown++;
+        const rank = ruleRank(row, query);
+        row.style.order = -rank;
+        if (!best || rank > best.rank) best = { row, rank };
+    }
+
+    const current = list.querySelector('[data-detail][aria-current]');
+    if (typed || !current || current.hidden) showDetail(list, best?.row.dataset.detail);
+    list.hidden = shown === 0;
+    book.querySelector('[data-rule-none]').hidden = shown > 0;
+    book.querySelector('[data-rule-count]').textContent = `${shown} ${shown === 1 ? 'rule' : 'rules'}`;
+}
+
+document.addEventListener('input', e => {
+    if (e.target.matches('[data-rule-search]')) filterRules(e.target.closest('[data-rulebook]'), true);
+});
+document.addEventListener('click', e => {
+    const button = e.target.closest('[data-rule-kind]');
+    if (!button) return;
+    for (const other of button.parentElement.children) other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+    filterRules(button.closest('[data-rulebook]'));
+});
+
+// The top bar's menus (NavMenu) are <details>: a click anywhere outside one, or on one of its links, closes it, so only
+// one is ever open; Escape closes them all
+document.addEventListener('click', e => {
+    for (const menu of document.querySelectorAll('[data-nav-menu][open]')) {
+        if (!menu.contains(e.target) || e.target.closest('a')) menu.open = false;
+    }
+});
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    for (const menu of document.querySelectorAll('[data-nav-menu][open]')) menu.open = false;
+});
 
 // Dialogs: buttons with data-open-dialog open the one with that ID, data-close-dialog closes its own, and clicking
 // the dimmed backdrop closes it too. Listened for on the document, since live updates replace the buttons.
@@ -605,12 +731,14 @@ function cropDialog() {
                 <h2>Frame the picture</h2>
                 <button class="modal-close" value="" aria-label="Close">×</button>
             </div>
-            <p class="small">Drag to move it, and zoom to fit the face in the circle.</p>
-            <div class="crop-frame"><canvas width="640" height="640"></canvas></div>
-            <label class="crop-zoom"><span class="field-label">Zoom</span><input type="range" min="1" max="4" step="0.01" value="1" /></label>
-            <div class="modal-actions">
-                <button class="tool" value="">Cancel</button>
-                <button class="tool create" value="use">Use picture</button>
+            <div class="modal-body">
+                <p class="small">Drag to move it, and zoom to fit the face in the circle.</p>
+                <div class="crop-frame"><canvas width="640" height="640"></canvas></div>
+                <label class="crop-zoom"><span class="field-label">Zoom</span><input type="range" min="1" max="4" step="0.01" value="1" /></label>
+                <div class="modal-actions">
+                    <button class="tool" value="">Cancel</button>
+                    <button class="tool create" value="use">Use picture</button>
+                </div>
             </div>
         </form>`;
     document.body.append(dialog);

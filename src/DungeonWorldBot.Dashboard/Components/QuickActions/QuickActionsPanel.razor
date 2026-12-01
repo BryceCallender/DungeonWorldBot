@@ -1,0 +1,105 @@
+@namespace DungeonWorldBot.Dashboard.Components
+@using DungeonWorldBot.Dashboard.Models.Bridge
+@using DungeonWorldBot.Dashboard.Services.Bridge
+@using DungeonWorldBot.Features.Bridge
+@inject PlayMenus PlayMenus
+
+@* What someone can do right now, from any page (QuickActions opens it, fetched from api/commands/quick/{id}): for the
+   character they're playing, their moves and resources (PlayMoves), the dice, then everything else that applies to
+   them folded away; for the DM, their own commands. Each opens the command dialog, and runs as them, so the bot acts on
+   that character as it would for a command typed in Discord. *@
+<div class="quick-panel" data-quick-panel>
+    @if (_menu.Character is { } c)
+    {
+        @* Who's being played first, then their moves: what's reached for mid-fight comes before the dice *@
+        <div class="quick-who classed" style="@Lookup.ColorOf(c.Character.Class.Type)">
+            <a class="quick-name" href="@c.Url">@c.Name</a>
+            <HealthBar View="c" />
+            @foreach (var own in _menu.Played.Others)
+            {
+                @* Playing someone else's character: commands act on them until they're handed back *@
+                <button type="button" class="tool quick-switch" data-run-command="character release" data-run-as="@As">
+                    Back to @own.Name
+                </button>
+            }
+        </div>
+        @if (_menu.Fight is { } fight)
+        {
+            <FightStrip Fight="fight" Character="c" RunAs="As" />
+        }
+        <PlayMoves Menu="_menu" Character="c" RunAs="As" />
+    }
+    @Dice
+    @if (_menu.Character is not null)
+    {
+        @* Kept to hand but out of the way: reading their sheet, learning moves, downtime and every other command *@
+        @if (_menu.Rest.Count > 0 || _menu.More.Count > 0)
+        {
+            <details class="quick-rest">
+                <summary>Everything else</summary>
+                <GuideSteps Steps="_menu.Rest" RunAs="As" Compact />
+                @Groups(_menu.More)
+            </details>
+        }
+    }
+    else if (_menu.More.Count > 0)
+    {
+        <p class="muted">Your DM commands. Tap one to run it.</p>
+        @Groups(_menu.More)
+    }
+    else
+    {
+        <p class="empty">No character here yet. Make one in Discord with /character create.</p>
+    }
+    <a class="tool quick-more" href="actions">All commands →</a>
+</div>
+
+@code {
+    /// <summary>
+    /// Whose Discord ID it's for: a player's, which is their character's, or the DM's.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public ulong As { get; set; }
+
+    private static readonly string[] OtherDice = ["d4", "d6", "d8", "d10", "d12", "d20", "d100"];
+
+    private PlayMenu _menu = new(null, new(null, []), [], [], [], []);
+
+    protected override async Task OnParametersSetAsync() => _menu = await PlayMenus.ForAsync(As);
+
+    // A plain 2d6, the roll asked for most, then any other die, or whatever's typed like 3d6+1, each in one tap:
+    // data-run-now rolls without the form, and commands.js shows what the bot said under them, the same as in game chat
+    private RenderFragment Dice =>
+        @<section class="quick-dice-section">
+            <h3 class="quick-group">Dice</h3>
+            <div class="quick-dice">
+                <button type="button" class="tool quick-2d6" data-run-command="roll die" data-run-as="@As" data-run-now>
+                    <Icon Name="dice" />2d6
+                </button>
+                @foreach (var die in OtherDice)
+                {
+                    <button type="button" class="tool" data-run-command="roll die" data-run-as="@As" data-run-pick="@die" data-run-now>@die</button>
+                }
+                <form class="quick-custom" data-quick-dice data-run-as="@As">
+                    <input class="filter" name="dice" placeholder="3d6+1" aria-label="Dice to roll" autocomplete="off" required />
+                    <button class="tool">Roll</button>
+                </form>
+            </div>
+            <div class="quick-result command-reply" data-quick-result aria-live="polite"></div>
+        </section>;
+
+    private RenderFragment Groups(IEnumerable<CatalogCommand> commands) =>
+        @<text>
+            @foreach (var group in commands.GroupBy(c => c.Group).OrderBy(g => g.Key))
+            {
+                <h4 class="quick-group">@group.Key.Replace('-', ' ')</h4>
+                <div class="guide-commands">
+                    @foreach (var command in group)
+                    {
+                        <button type="button" class="command runnable" data-run-command="@command.Path" data-run-as="@As"
+                                title="@command.Description"><span class="command-title">@command.Name</span></button>
+                    }
+                </div>
+            }
+        </text>;
+}

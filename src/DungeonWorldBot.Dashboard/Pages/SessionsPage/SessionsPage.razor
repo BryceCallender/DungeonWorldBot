@@ -2,11 +2,21 @@
 @namespace DungeonWorldBot.Dashboard.Pages
 @using DungeonWorldBot.Dashboard.Models.Sessions
 @using DungeonWorldBot.Dashboard.Services.Sessions
+@using DungeonWorldBot.Features.Sessions
 @inject SessionReader Sessions
 
+@* The story so far: every game night marked with /session start and /session end in Discord, newest first, down a
+   line like chapters, each with how its dice went and what happened in it. One opens for the whole of the night. *@
 <PageTitle>Sessions · Sana Solem</PageTitle>
 
-<PageHeader Title="Sessions" Description="Every game night marked with /session start and /session end in Discord, newest first. Open one for how the dice went over the evening, its awards, fights and every roll." />
+<PageHeader Title="The story so far">
+    <Actions>
+        @if (_sessions.Any(s => s.Recap.Fights.Count > 0))
+        {
+            <a class="tool has-icon" href="journey"><Icon Name="compass" />Play the whole journey</a>
+        }
+    </Actions>
+</PageHeader>
 
 @if (_sessions.Count == 0)
 {
@@ -14,57 +24,55 @@
 }
 else
 {
-    <div class="tiles">
-        <StatTile Label="Sessions">@_sessions.Count</StatTile>
-        <StatTile Label="Time played">@SessionBar.Elapsed(TimeSpan.FromTicks(_sessions.Sum(s => s.Length.Ticks)))</StatTile>
-        <StatTile Label="Rolls">@_sessions.Sum(s => s.Recap.Rolls)</StatTile>
-        <StatTile Label="Fights">@_sessions.Sum(s => s.Recap.Fights.Count)</StatTile>
-    </div>
+    <p class="muted story-totals">
+        @Plural(_sessions.Count, "session") · @SessionBar.Elapsed(TimeSpan.FromTicks(_sessions.Sum(s => s.Length.Ticks))) played
+        · @Plural(_sessions.Sum(s => s.Recap.Rolls), "roll") · @Plural(_sessions.Sum(s => s.Recap.Fights.Count), "fight")
+    </p>
 
-    @if (_sessions.Any(s => s.Recap.Fights.Count > 0))
-    {
-        <p class="sessions-journey"><a class="tool has-icon" href="journey"><Icon Name="compass" />Play the whole journey</a></p>
-    }
-
-    <ol class="session-list">
+    <ol class="timeline">
         @foreach (var s in _sessions)
         {
-            <li>
-                <a class="card session-row @(s.Live ? "live" : "")" href="@s.Url">
-                    <span class="session-number">@s.Number</span>
-                    <div class="session-main">
-                        <strong>@(s.Session.Title ?? $"Session {s.Number}")</strong>
-                        <span class="small muted">
-                            @s.Session.StartedAt.ToLocalTime().ToString("ddd d MMM yyyy, h:mm tt")
-                            @if (s.Live)
-                            {
-                                <Chip Kind="accent"><i class="live-dot"></i> Going on now · <time datetime="@s.Session.StartedAt.ToString("o")" data-since>@SessionBar.Elapsed(s.Length)</time></Chip>
-                            }
-                            else
-                            {
-                                <span> · @SessionBar.Elapsed(s.Length)</span>
-                            }
-                        </span>
-                        @if (s.Recap.Fights.Count > 0)
+            <li class="@(s.Live ? "live" : null)">
+                <span class="timeline-number" aria-hidden="true">@s.Number</span>
+                <a class="card timeline-card" href="@s.Url">
+                    <div class="timeline-head">
+                        <h2>@(s.Session.Title ?? $"Session {s.Number}")</h2>
+                        @if (s.Live)
                         {
-                            <span class="small session-fights has-icon"><Icon Name="sword" />@string.Join(", ", s.Recap.Fights)</span>
+                            <Chip Kind="good"><i class="live-dot"></i>Going on now</Chip>
                         }
                     </div>
-                    <div class="session-stats small">
+                    <span class="small muted">
+                        Session @s.Number · @s.Session.StartedAt.ToLocalTime().ToString("ddd d MMM yyyy")
+                        · <time datetime="@s.Session.StartedAt.ToString("o")" data-since="@(s.Live ? "" : null)">@SessionBar.Elapsed(s.Length)</time>
                         @if (s.Recap.Rolls > 0)
                         {
-                            <span><strong>@s.Recap.Rolls</strong> rolls</span>
-                            <span><strong>@(s.Recap.Hits * 100 / s.Recap.Rolls)%</strong> hit</span>
+                            <span> · @Plural(s.Recap.Rolls, "roll") · @(s.Recap.Hits * 100 / s.Recap.Rolls)% hit</span>
+                        }
+                    </span>
+
+                    @if (s.Recap.Rolls > 0)
+                    {
+                        @Outcomes(s.Recap)
+                    }
+                    else
+                    {
+                        <span class="small muted">No rolls@(s.Live ? " yet" : "")</span>
+                    }
+
+                    @if (s.Recap.Fights.Count > 0 || s.Recap.Natural12s > 0)
+                    {
+                        <div class="resource-chips">
+                            @foreach (var fight in s.Recap.Fights)
+                            {
+                                <Chip Icon="sword">@fight</Chip>
+                            }
                             @if (s.Recap.Natural12s > 0)
                             {
-                                <span class="has-icon"><Icon Name="sparkle" /><strong>@s.Recap.Natural12s</strong></span>
+                                <Chip Icon="sparkle">@Plural(s.Recap.Natural12s, "natural 12")</Chip>
                             }
-                        }
-                        else
-                        {
-                            <span class="muted">No rolls@(s.Live ? " yet" : "")</span>
-                        }
-                    </div>
+                        </div>
+                    }
                 </a>
             </li>
         }
@@ -75,4 +83,16 @@ else
     private List<SessionSummary> _sessions = [];
 
     protected override async Task OnInitializedAsync() => _sessions = await Sessions.GetAllAsync();
+
+    // How the night's rolls went, strong hits, weak hits then misses, in one bar
+    private static RenderFragment Outcomes(SessionRecap recap) =>
+        @<div class="timeline-bar" role="img"
+              aria-label="@($"{recap.StrongHits} strong hits, {recap.Hits - recap.StrongHits} weak hits, {recap.Misses} misses")">
+            <i class="strong" style="width: @Share(recap.StrongHits, recap.Rolls)%"></i>
+            <i class="weak" style="width: @Share(recap.Hits - recap.StrongHits, recap.Rolls)%"></i>
+            <i class="miss" style="width: @Share(recap.Misses, recap.Rolls)%"></i>
+        </div>;
+
+    private static string Share(int part, int whole) =>
+        (part * 100.0 / whole).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 }

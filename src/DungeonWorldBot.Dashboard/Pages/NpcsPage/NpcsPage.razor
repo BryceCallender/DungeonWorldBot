@@ -30,12 +30,22 @@
 }
 else
 {
-    <div class="desk-grid">
-        @foreach (var npc in _npcs)
-        {
-            @NpcCard(npc)
-        }
-    </div>
+    @* Who's with the party down the side, and one of them in full *@
+    <ListDetail Label="NPCs">
+        <List>
+            @foreach (var npc in _npcs)
+            {
+                <DetailLink Page="npcs" Target="@($"npc-{npc.ID}")" Title="@npc.Name" Subtitle="@Line(npc)"
+                            Current="npc.CurrentHP" Max="npc.MaxHP" Faded="npc.CurrentHP == 0" />
+            }
+        </List>
+        <Details>
+            @foreach (var npc in _npcs)
+            {
+                @NpcCard(npc)
+            }
+        </Details>
+    </ListDetail>
 
     <h2 class="section-title">Loyalty</h2>
     <p class="small">Who each NPC follows, and how loyal they are: green holds firm, gray is steady, red may walk. Those who follow no one travel with the whole party.</p>
@@ -202,6 +212,10 @@ else
             <textarea class="filter" name="notes" maxlength="@NpcDesk.MaxTextLength">@npc?.Notes</textarea>
         </Field>
     </div>;
+
+    // "Animal companion · follows Zephyr", under their name in the list
+    private string Line(Npc npc) =>
+        Follows(npc) is { } leader ? $"{npc.Role ?? "NPC"} · follows {leader}" : npc.Role ?? "NPC";
 
     // The name of the character they follow, if that player has one
     private string? Follows(Npc npc) =>

@@ -1,0 +1,37 @@
+@namespace DungeonWorldBot.Dashboard.Components.Layout
+@using DungeonWorldBot.Dashboard.Models.Layout
+@inject Viewer Viewer
+@* Do anything by typing (palette.js): ⌘K or Ctrl+K, or the top bar's search, opens it. It finds the bot's commands,
+   which open the command dialog as they do anywhere, the party's sheets and the site's pages, with the commands run
+   lately first before anything's typed. The pages are listed here for it to search; the commands and party come from
+   the menu commands.js uses. Outside main, so a live update of the page doesn't close it partway. *@
+<dialog id="command-palette" class="palette" aria-label="Do anything" data-palette>
+    <div class="palette-search">
+        <Icon Name="search" />
+        <input type="search" placeholder="Search commands, characters and pages" aria-label="Search commands, characters and pages"
+               autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-results" data-palette-input />
+        <kbd>esc</kbd>
+    </div>
+    <div id="palette-results" class="palette-results" role="listbox" aria-label="Results" data-palette-results></div>
+    <div class="palette-foot small">
+        <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+        <span><kbd>↵</kbd> open</span>
+        <a href="actions">Every command →</a>
+    </div>
+    <div hidden data-palette-pages>
+        @foreach (var item in SiteNav.Main)
+        {
+            <a href="@item.Href">@item.Label</a>
+        }
+        @foreach (var item in _sections.SelectMany(s => s.Items))
+        {
+            <a href="@item.Href">@item.Label</a>
+        }
+    </div>
+</dialog>
+
+@code {
+    private IReadOnlyList<NavSection> _sections = [];
+
+    protected override void OnInitialized() => _sections = SiteNav.More(Viewer);
+}

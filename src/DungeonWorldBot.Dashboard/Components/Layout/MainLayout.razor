@@ -1,37 +1,27 @@
 @inherits LayoutComponentBase
+@using DungeonWorldBot.Dashboard.Models.Layout
 @inject Viewer Viewer
 @inject NavigationManager Nav
 
 <header class="topbar">
     <a class="brand" href="">Sana Solem</a>
-    @* In groups: the game as it's played (the party, where they are, and the sessions and dice behind them); who they
-       meet and fight; and the rules to look things up in, the ones reached for mid-play first *@
-    <nav>
-        <NavLink href="" Match="NavLinkMatch.All" class="@ActiveFor("character/")">Party</NavLink>
-        <NavLink href="scenes" class="@ActiveFor("scene/", "canvas/", "fight/")">Scenes</NavLink>
-        <NavLink href="sessions" class="@ActiveFor("session/")">Sessions</NavLink>
-        <NavLink href="stats">Stats</NavLink>
-        <span class="nav-sep" aria-hidden="true"></span>
-        <NavLink href="npcs">NPCs</NavLink>
-        <NavLink href="bestiary">Bestiary</NavLink>
-        @* The DM's own tab, for looking after who the party fights *@
-        @if (Viewer.CanRunGame)
+    @* The game as it's played as links of its own, then the rest in menus by what it's for (see SiteNav). On a phone
+       the tab bar along the bottom takes over. *@
+    <nav class="site-nav" aria-label="Main">
+        @foreach (var item in SiteNav.Main)
         {
-            <NavLink href="enemies">Enemies</NavLink>
+            <NavLinkItem Item="item" Path="@_path" />
         }
-        <span class="nav-sep" aria-hidden="true"></span>
-        <NavLink href="moves">Moves</NavLink>
-        <NavLink href="spells">Spells</NavLink>
-        <NavLink href="classes" class="@ActiveFor("subclasses/")">Classes</NavLink>
-        @* The admins' look under the hood: how the bot's doing, and the databases themselves for whatever the other
-           pages can't change *@
-        @if (Viewer.CanAdminister)
+        @foreach (var menu in _menus)
         {
-            <span class="nav-sep" aria-hidden="true"></span>
-            <NavLink href="health">Health</NavLink>
-            <NavLink href="admin">Admin</NavLink>
+            <NavMenu Section="menu" Path="@_path" />
         }
     </nav>
+
+    @* Opens the palette (palette.js) to find any command, character or page; every command, without the script *@
+    <a class="do-anything @NavLinks.Active(_path == "actions")" href="actions" title="Find a command, character or page (⌘K)" data-palette-open>
+        <Icon Name="search" /><span>Do anything</span><kbd>⌘K</kbd>
+    </a>
 
     <div class="viewer">
         <span class="live" title="Connecting…"><i class="live-dot off"></i>Live</span>
@@ -57,14 +47,24 @@
     @Body
 </main>
 
+<QuickActions />
+<CommandDialog />
+<TabBar Path="@_path" />
+<CommandPalette />
+
 @code {
+    private string _path = "";
+    private IReadOnlyList<NavSection> _menus = [];
+
+    protected override void OnParametersSet()
+    {
+        _path = NavLinks.PathOf(Nav);
+        _menus = SiteNav.Menus(Viewer);
+    }
+
     private RenderFragment Me =>
         @<text>
             <img src="@Viewer.AvatarUrl" alt="" width="26" height="26" />
             <span>@Viewer.Name</span>
         </text>;
-
-    // A character or a scene belongs under its list's tab, though its address doesn't start with the list's
-    private string? ActiveFor(params string[] prefixes) =>
-        prefixes.Any(Nav.ToBaseRelativePath(Nav.Uri).StartsWith) ? "active" : null;
 }

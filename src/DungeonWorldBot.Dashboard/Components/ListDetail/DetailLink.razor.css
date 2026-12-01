@@ -1,0 +1,36 @@
+/* A row big enough to tap: an initial in a circle, the name over its line, and a little HP bar at the end */
+.ld-item {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    min-height: 3.4rem;
+    padding: .45rem .65rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: var(--text);
+    text-decoration: none;
+}
+.ld-item:hover { background: var(--surface-2); }
+.ld-item[aria-current] { border-color: var(--border); background: var(--surface-2); }
+.ld-item.faded { opacity: .55; }
+
+.ld-initial {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    font-weight: 700;
+    color: var(--muted);
+}
+.ld-item[aria-current] .ld-initial { border-color: var(--accent); color: var(--accent); }
+
+.ld-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ld-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-subtitle { font-size: .8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ld-hp { flex: none; width: 3.5rem; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.ld-item[aria-current] .ld-hp, .ld-item:hover .ld-hp { background: var(--bg); }
+.ld-hp i { display: block; height: 100%; }

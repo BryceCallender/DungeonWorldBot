@@ -1,0 +1,33 @@
+@namespace DungeonWorldBot.Dashboard.Components
+@* A short list of who's there beside one of them in full, like the NPCs: each item (DetailLink) links to its card by
+   the card's ID, and only the card the address points at shows, or the first when it points at none. The forms send
+   people back to the card they changed (DeskForms.Back), so it stays open. app.js switches cards without a jump and
+   marks the picked item. On a phone the list comes first and the card under it. *@
+<div class="list-detail" data-list-detail>
+    <nav class="ld-list" aria-label="@Label">
+        @List
+    </nav>
+    <div class="ld-details">
+        @Details
+    </div>
+</div>
+
+@code {
+    /// <summary>
+    /// What the list is of, for screen readers, e.g. "NPCs".
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>
+    /// A DetailLink for each.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public RenderFragment List { get; set; } = null!;
+
+    /// <summary>
+    /// A card for each, in the same order, each with the ID its DetailLink points at.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public RenderFragment Details { get; set; } = null!;
+}

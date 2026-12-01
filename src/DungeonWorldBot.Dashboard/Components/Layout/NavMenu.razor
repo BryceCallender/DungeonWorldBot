@@ -1,0 +1,24 @@
+@namespace DungeonWorldBot.Dashboard.Components.Layout
+@using DungeonWorldBot.Dashboard.Models.Layout
+@* One of the top bar's menus, like World: a <details>, so it opens without any script, lit up while one of its pages is
+   open. app.js closes it on a click anywhere else, or Escape. *@
+<details class="nav-menu" data-nav-menu>
+    <summary class="@NavLinks.Active(Section.Matches(Path))">@Section.Label</summary>
+    <div class="nav-pop">
+        @foreach (var item in Section.Items)
+        {
+            <NavLinkItem Item="item" Path="@Path" />
+        }
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired]
+    public NavSection Section { get; set; } = null!;
+
+    /// <summary>
+    /// The page that's open, base-relative.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Path { get; set; } = "";
+}

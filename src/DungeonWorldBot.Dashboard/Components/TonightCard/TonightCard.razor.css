@@ -1,0 +1,24 @@
+/* Warmer than the cards around it, since it's what's happening now */
+.tonight {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    padding: 1.2rem 1.3rem;
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+    background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 70%);
+}
+
+.tonight-line { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.tonight-line ::deep .chip { display: inline-flex; align-items: center; gap: .4rem; }
+.tonight-line .live-dot { width: .5rem; height: .5rem; }
+
+.tonight-title { margin: 0; font-size: 1.7rem; line-height: 1.15; }
+.tonight-title a { color: inherit; text-decoration: none; }
+.tonight-title a:hover { color: var(--accent); }
+
+/* The scene, with its buttons at the end, big enough to tap */
+.tonight-scene { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .8rem .9rem; border-radius: 12px; background: var(--surface-2); }
+.tonight-scene-text { flex: 1 1 12rem; display: flex; flex-direction: column; min-width: 0; }
+.tonight-scene-text strong { font-size: 1.05rem; }
+.tonight-scene .tool { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: .4rem 1rem; font-weight: 600; text-decoration: none; }
+.tonight-scene .create { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

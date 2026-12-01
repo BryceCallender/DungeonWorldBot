@@ -79,6 +79,7 @@ public sealed class SessionTests : IDisposable
 
         Assert.Equal(3, recap.Rolls);
         Assert.Equal(2, recap.Hits);
+        Assert.Equal(1, recap.StrongHits);
         Assert.Equal(1, recap.Misses);
         Assert.Equal(1, recap.Natural12s);
         Assert.Equal(1, recap.Natural2s);

@@ -77,6 +77,7 @@ public class SessionService(DungeonWorldContext context, IRollStatsService rollS
         return new SessionRecap(
             dice.Count,
             dice.Count(d => d.Outcome != MoveOutcome.Miss),
+            dice.Count(d => d.Outcome == MoveOutcome.StrongHit),
             dice.Count(d => d.Outcome == MoveOutcome.Miss),
             dice.Count(d => d.IsNatural12),
             dice.Count(d => d.IsNatural2),

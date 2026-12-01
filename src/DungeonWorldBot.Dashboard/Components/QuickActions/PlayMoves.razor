@@ -1,0 +1,31 @@
+@namespace DungeonWorldBot.Dashboard.Components
+@using DungeonWorldBot.Dashboard.Models.Bridge
+@using DungeonWorldBot.Features.Classes
+@* A character's moves as big tiles in their class color, each opening its move sheet (commands.js), then a counter
+   for each of their resources: in the Play panel and on their sheet alike. data-mechanics says what they have, like
+   Shapeshifting, so the move sheet leaves off options that aren't for them. *@
+<div class="play-moves classed" style="@Lookup.ColorOf(Character.Character.Class.Type)"
+     data-mechanics="@string.Join(' ', Character.Character.MechanicsOf())">
+    <GuideSteps Steps="Menu.Moves" RunAs="RunAs" Compact />
+    @if (Menu.Resources.Count > 0)
+    {
+        <ResourceCounters Resources="Menu.Resources" RunAs="RunAs" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public PlayMenu Menu { get; set; } = null!;
+
+    /// <summary>
+    /// Who's being played: <see cref="PlayMenu.Character"/>, there whenever this shows.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public CharacterView Character { get; set; } = null!;
+
+    /// <summary>
+    /// Whose Discord ID the moves run as.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public ulong RunAs { get; set; }
+}

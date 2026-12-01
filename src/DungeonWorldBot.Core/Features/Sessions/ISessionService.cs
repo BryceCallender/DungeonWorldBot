@@ -8,7 +8,9 @@ namespace DungeonWorldBot.Features.Sessions;
 /// </summary>
 /// <param name="Players">Each player's rolls, most first. The DM's are counted too.</param>
 /// <param name="Fights">The names of fights started while it was on, first first.</param>
-public record SessionRecap(int Rolls, int Hits, int Misses, int Natural12s, int Natural2s, IReadOnlyList<PlayerSessionRolls> Players, IReadOnlyList<string> Fights);
+/// <param name="Hits">Strong and weak hits together.</param>
+/// <param name="StrongHits">The 10+ among them.</param>
+public record SessionRecap(int Rolls, int Hits, int StrongHits, int Misses, int Natural12s, int Natural2s, IReadOnlyList<PlayerSessionRolls> Players, IReadOnlyList<string> Fights);
 
 public record PlayerSessionRolls(Snowflake UserID, int Rolls, int Misses);
 

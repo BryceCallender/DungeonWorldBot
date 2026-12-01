@@ -1,0 +1,38 @@
+/* The list beside the card, kept in view while a long card scrolls; stacked on a phone */
+.list-detail { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+
+.ld-list {
+    flex: 1 1 16rem;
+    max-width: 22rem;
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    padding: .35rem;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+/* A long list, like the rulebook's, scrolls by itself beside the card */
+@media (min-width: 900px) {
+    .ld-list { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow-y: auto; }
+}
+
+/* Stacked, a long list scrolls by itself, so the card is never far below it */
+@media (max-width: 899px) {
+    .ld-list { max-height: min(26rem, 55dvh); overflow-y: auto; }
+}
+
+@media (max-width: 640px) {
+    .ld-list { max-width: none; }
+}
+
+.ld-details { flex: 999 1 28rem; min-width: 0; }
+
+/* One card at a time: the one the address points at, else the first; or, once app.js has picked one (data-picked),
+   that one */
+.ld-details ::deep > * { display: none; scroll-margin-top: 1rem; }
+.ld-details ::deep > :target { display: flex; }
+.ld-details:not(:has(> :target)) ::deep > :first-child { display: flex; }
+.ld-details[data-picked] ::deep > :not([data-shown]) { display: none; }
+.ld-details[data-picked] ::deep > [data-shown] { display: flex; }
