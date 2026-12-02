@@ -28,6 +28,8 @@
     --class: var(--accent);
     /* The class color as text; .classed works it out again for its own class */
     --class-text: color-mix(in srgb, var(--class) 70%, black);
+    /* Lightness of a natural 12's rainbow, so every hue it cycles through reads on the theme's surface */
+    --rainbow-l: .6;
     color-scheme: light;
 }
 
@@ -58,6 +60,7 @@
         /* The dark theme's accent is light, so white on it is unreadable */
         --on-accent: #1a0f08;
         --class-text: var(--class);
+        --rainbow-l: .8;
         color-scheme: dark;
     }
 }
@@ -782,6 +785,8 @@ main:has(.tonight) .session-bar { display: none; }
     border-left: 4px solid var(--border);
     border-radius: 12px;
     box-shadow: 0 10px 30px -10px rgb(0 0 0 / .35);
+    /* Keeps the spark burst inside the toast */
+    overflow: clip;
     cursor: pointer;
     pointer-events: auto;
     animation: roll-in .35s cubic-bezier(.2, .9, .3, 1.2);
@@ -790,9 +795,12 @@ main:has(.tonight) .session-bar { display: none; }
 .roll-toast.strong { --roll: var(--good); }
 .roll-toast.weak { --roll: var(--low); }
 .roll-toast.miss { --roll: var(--critical); }
-.roll-toast.nat12 { --roll: var(--divine); }
 .roll-toast.revealed { border-left-color: var(--roll); }
+/* A natural 12 cycles through the rainbow: its border, glow, total and dice all follow --hue */
+.roll-toast.nat12 { --roll: oklch(var(--rainbow-l) .19 var(--hue)); }
 .roll-toast.revealed.nat12 { box-shadow: 0 0 0 1px var(--roll), 0 0 28px -4px var(--roll); }
+.roll-toast.revealed.nat12:not(.leaving) { animation: rainbow 3s linear infinite; }
+.nat12 .roll-sparks i { --spark: oklch(var(--rainbow-l) .19 var(--angle)); background: var(--spark); box-shadow: 0 0 6px var(--spark); }
 .roll-toast.revealed.nat2 { animation: roll-shudder .5s; }
 .roll-toast.leaving { animation: roll-out .3s ease-in forwards; }
 
@@ -909,6 +917,14 @@ main:has(.tonight) .session-bar { display: none; }
     20%, 60% { transform: translateX(-5px); }
     40%, 80% { transform: translateX(5px); }
 }
+@property --hue {
+    syntax: '<angle>';
+    inherits: true;
+    initial-value: 200deg;
+}
+@keyframes rainbow {
+    to { --hue: 560deg; }
+}
 @keyframes roll-spark {
     from { transform: rotate(var(--angle)) translateX(0); opacity: 1; }
     to { transform: rotate(var(--angle)) translateX(var(--reach)); opacity: 0; }
@@ -920,7 +936,7 @@ main:has(.tonight) .session-bar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .roll-toast, .roll-toast.leaving, .roll-toast.revealed.nat2, .roll-toast.drama, .die.landed { animation: none; }
+    .roll-toast, .roll-toast.leaving, .roll-toast.revealed.nat2, .roll-toast.revealed.nat12:not(.leaving), .roll-toast.drama, .die.landed { animation: none; }
     .roll-result { transition: none; }
 }
 

@@ -143,7 +143,7 @@ public static class DramaticRolls
         }
 
         if (dice.IsNatural12)
-            return new DramaticRoll(DramaKind.DoubleSixes, "⚡ DOUBLE SIXES ⚡", Line(DoubleSixLines), Color.FromArgb(0xF5, 0xB7, 0x00));
+            return new DramaticRoll(DramaKind.DoubleSixes, "⚡ DOUBLE SIXES ⚡", Line(DoubleSixLines), Color.FromArgb(0x38, 0xBD, 0xF8));
         if (dice.IsNatural2)
             return new DramaticRoll(DramaKind.SnakeEyes, "💀 Snake eyes", Line(SnakeEyesLines), Color.FromArgb(0x4B, 0x1D, 0x3F));
         if (outcome == MoveOutcome.StrongHit && missesBefore >= ComebackAfter)
