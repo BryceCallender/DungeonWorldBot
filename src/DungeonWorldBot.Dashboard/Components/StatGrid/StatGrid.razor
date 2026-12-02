@@ -19,9 +19,10 @@
             var debilitated = stat.Debility is not null && stat.IgnoredBy is null;
             @if (RollAs is { } runAs)
             {
-                @* Opens /roll stat with this stat picked, to roll 2d6 + it into game chat (commands.js) *@
+                @* Rolls 2d6 + this stat into game chat in one tap in the Play panel, or opens /roll stat with it picked
+                   anywhere else, like the sheet (commands.js) *@
                 <button type="button" class="stat rollable @(debilitated ? "debilitated" : "")" title="Roll +@stat.Type.ToString().ToUpper() · @Tooltip(stat)"
-                        data-run-command="roll stat" data-run-as="@runAs" data-run-pick="@stat.Type">
+                        data-run-command="roll stat" data-run-as="@runAs" data-run-pick="@stat.Type" data-run-now>
                     @StatText(stat)
                 </button>
             }

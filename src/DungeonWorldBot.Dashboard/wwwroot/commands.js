@@ -46,7 +46,7 @@
         // sign-in off the Play panel's pick, as for the rulebook's Roll buttons
         const as = button.dataset.runAs || document.querySelector('[data-act-as]')?.value || dialog().dataset.as || quickAs()?.value;
         if (button.hasAttribute('data-run-now'))
-            await runNow(button.dataset.runCommand, as, button.dataset.runPick, button.hasAttribute('data-run-refresh'), filledIn(button));
+            await runNow(button.dataset.runCommand, as, button.dataset.runPick, button.hasAttribute('data-run-refresh'), filledIn(button), button);
         else await open(button.dataset.runCommand, as, button.dataset.runPick, button);
     });
 
@@ -56,7 +56,7 @@
         if (!form) return;
         e.preventDefault();
         const dice = form.elements.dice.value.trim();
-        if (dice) await runNow('roll die', form.dataset.runAs, dice);
+        if (dice) await runNow('roll die', form.dataset.runAs, dice, false, {}, form);
     });
 
     // Options a button fills in besides its pick (data-run-with, as JSON by option name), like whose character takes a
@@ -72,10 +72,11 @@
     // One that needs nothing more filled in, like a plain 2d6 or a d20, runs without the form: what the bot said
     // shows in the Play panel, under the dice. Anywhere else, it opens the form as usual. One that changes what the
     // panel shows (refresh), like spending a resource or taking a hit, reloads the panel once the bot's done instead.
-    async function runNow(path, as, pick, refresh = false, filled = {}) {
+    // The answer goes in the result spot nearest the button, like under the stats for a +stat roll.
+    async function runNow(path, as, pick, refresh = false, filled = {}, button = null) {
         const { commands } = await loadMenu();
         const command = commands.find(c => c.path === path);
-        const result = sheet()?.open ? sheet().querySelector('[data-quick-result]') : null;
+        const result = sheet()?.open ? nearestResult(button) : null;
         if (!command || !result) {
             await open(path, as, pick);
             return;
@@ -90,7 +91,7 @@
         if (picked) data.set(`o.${picked.name}`, pick);
         for (const [name, value] of Object.entries(filled)) data.set(`o.${name}`, value);
 
-        result.replaceChildren(el('p', { className: 'small', textContent: path === 'roll die' ? 'Rolling…' : 'Asking the bot…' }));
+        result.replaceChildren(el('p', { className: 'small', textContent: path.startsWith('roll ') ? 'Rolling…' : 'Asking the bot…' }));
         const status = await ask('api/commands/run', data, askEvery);
         if (refresh && !status.error) {
             menu = null;
@@ -100,6 +101,12 @@
         result.replaceChildren();
         if (status.error) result.append(el('p', { className: 'form-error', textContent: status.error }));
         if (status.html) result.insertAdjacentHTML('beforeend', status.html);
+    }
+
+    // The Play panel's result spot in the button's own section, else the one under the dice
+    function nearestResult(button) {
+        return button?.closest('section')?.querySelector('[data-quick-result]')
+            ?? sheet().querySelector('.quick-dice-section [data-quick-result]');
     }
 
     // A move (/move ...) opens as a move sheet: its name and stat, what's needed and the target up front, the rest

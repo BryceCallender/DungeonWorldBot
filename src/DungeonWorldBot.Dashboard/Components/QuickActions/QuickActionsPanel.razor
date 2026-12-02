@@ -23,6 +23,13 @@
                 </button>
             }
         </div>
+        @* Rolling +stat is the roll asked for most, so it sits on top: one tap rolls 2d6 + that stat, and what the bot
+           said shows right under them *@
+        <section class="quick-stats classed" style="@Lookup.ColorOf(c.Character.Class.Type)">
+            <h3 class="quick-group">Roll +stat</h3>
+            <StatGrid Stats="c.Stats" RollAs="As" />
+            <div class="quick-result command-reply" data-quick-result aria-live="polite"></div>
+        </section>
         @if (_menu.Fight is { } fight)
         {
             <FightStrip Fight="fight" Character="c" RunAs="As" />

@@ -9,12 +9,17 @@ using Remora.Results;
 namespace DungeonWorldBot.Tests.Features.Bridge;
 
 /// <summary>
+/// A message posted to Discord, as the bot sent it.
+/// </summary>
+public record PostedMessage(Snowflake Channel, string? Content, IReadOnlyList<IEmbed> Embeds);
+
+/// <summary>
 /// Discord's REST APIs answering from memory, for running real commands without Discord. Every call fails as "not
 /// found", except posting a message to a channel, which is kept in <see cref="Posted"/>.
 /// </summary>
 public class FakeDiscord
 {
-    public ConcurrentQueue<(Snowflake Channel, IReadOnlyList<IEmbed> Embeds)> Posted { get; } = new();
+    public ConcurrentQueue<PostedMessage> Posted { get; } = new();
 
     public IDiscordRestChannelAPI Channels => Api<IDiscordRestChannelAPI>();
 
@@ -29,9 +34,10 @@ public class FakeDiscord
         if (method.Name == nameof(IDiscordRestChannelAPI.CreateMessageAsync) && args is [Snowflake channel, ..])
         {
             var embeds = args.OfType<Optional<IReadOnlyList<IEmbed>>>().FirstOrDefault();
-            var posted = embeds.HasValue ? embeds.Value : [];
-            Posted.Enqueue((channel, posted));
-            var message = FakeMessage.Create(DiscordSnowflake.New(Interlocked.Increment(ref _nextID)), channel, posted);
+            var content = args.OfType<Optional<string>>().FirstOrDefault();
+            var posted = new PostedMessage(channel, content.OrDefault(null), embeds.HasValue ? embeds.Value : []);
+            Posted.Enqueue(posted);
+            var message = FakeMessage.Create(DiscordSnowflake.New(Interlocked.Increment(ref _nextID)), posted);
             return Task.FromResult(Result<IMessage>.FromSuccess(message));
         }
 
@@ -79,23 +85,22 @@ public class FakeDiscord
     public class FakeMessage : DispatchProxy
     {
         private Snowflake _id;
-        private Snowflake _channel;
-        private IReadOnlyList<IEmbed> _embeds = [];
+        private PostedMessage _posted = null!;
 
-        public static IMessage Create(Snowflake id, Snowflake channel, IReadOnlyList<IEmbed> embeds)
+        public static IMessage Create(Snowflake id, PostedMessage posted)
         {
             var proxy = Create<IMessage, FakeMessage>();
             var fake = (FakeMessage)(object)proxy;
-            (fake._id, fake._channel, fake._embeds) = (id, channel, embeds);
+            (fake._id, fake._posted) = (id, posted);
             return proxy;
         }
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod!.Name switch
         {
             "get_ID" => _id,
-            "get_ChannelID" => _channel,
-            "get_Content" => string.Empty,
-            "get_Embeds" => _embeds,
+            "get_ChannelID" => _posted.Channel,
+            "get_Content" => _posted.Content ?? string.Empty,
+            "get_Embeds" => _posted.Embeds,
             _ => targetMethod.ReturnType.IsValueType ? Activator.CreateInstance(targetMethod.ReturnType) : null,
         };
     }

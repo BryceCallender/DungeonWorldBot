@@ -58,7 +58,21 @@ public class PhoneTests(PlayerDashboard fixture) : PlayerTest(fixture)
         {
             await Page.GotoAsync(path);
             var overflow = await Page.EvaluateAsync<int>("document.documentElement.scrollWidth - document.documentElement.clientWidth");
-            Assert.True(overflow <= 0, $"/{path} is {overflow}px wider than the phone");
+            if (overflow > 0)
+                Assert.Fail($"/{path} is {overflow}px wider than the phone. Past its edge:\n{await TooWideAsync()}");
         }
     }
+
+    // What reaches past the phone's right edge, to say which part of the page to fix. Some of it may be meant to, like
+    // links in a row that scrolls on its own.
+    private Task<string> TooWideAsync() => Page.EvaluateAsync<string>("""
+        () => {
+            const width = document.documentElement.clientWidth;
+            return [...document.querySelectorAll('body *')]
+                .filter(e => e.getClientRects().length && e.getBoundingClientRect().right > width + 1)
+                .slice(0, 20)
+                .map(e => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${[...e.classList].join('.')} reaches ${Math.round(e.getBoundingClientRect().right)}px`)
+                .join('\n');
+        }
+        """);
 }

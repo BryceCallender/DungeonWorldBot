@@ -46,6 +46,7 @@ public class CommandBridge(
     CommandCatalogBuilder catalog,
     ExecutionEventCollectorService events,
     IDiscordRestUserAPI users,
+    IDiscordRestGuildAPI guilds,
     IDiscordRestChannelAPI channels,
     IRollStatsService rollStats,
     IOptions<TokenizerOptions> tokenizer,
@@ -75,14 +76,15 @@ public class CommandBridge(
         if (!before.IsSuccess)
             return BridgeResult.Failed(WhyNot(request, before));
 
-        var seen = ReplyCapture.Start();
+        var byline = BylineFor(player, request);
+        var seen = ReplyCapture.Start(byline);
         try
         {
             var executed = await commands.TryExecuteAsync(prepared.Entity, services, ct);
             var outcome = executed.IsSuccess ? executed.Entity : executed;
             await events.RunPostExecutionEvents(services, context, outcome, ct);
 
-            var reply = CommandReply.Posted(Replies(seen));
+            var reply = CommandReply.Posted(Replies(seen, byline));
             return outcome.IsSuccess ? new BridgeResult(null, reply) : BridgeResult.Failed(WhyNot(request, outcome), reply);
         }
         finally
@@ -116,7 +118,26 @@ public class CommandBridge(
             .ToList()));
     }
 
-    private record Player(IPartialMessage Message, Optional<Snowflake> GuildID);
+    private record Player(IPartialMessage Message, Optional<Snowflake> GuildID, string Name);
+
+    /// <summary>
+    /// Who ran it, shown small above its first reply in game chat, as Discord shows it above a typed slash command.
+    /// </summary>
+    private static string BylineFor(Player player, CommandRequest request) =>
+        $"-# {player.Name} used /{request.Command} from the dashboard";
+
+    /// <summary>
+    /// What the server calls them: their nickname there, else their Discord name.
+    /// </summary>
+    private async Task<string> NameOfAsync(IUser user, Optional<Snowflake> guildID, CancellationToken ct)
+    {
+        if (guildID.TryGet(out var guild)
+            && await guilds.GetGuildMemberAsync(guild, user.ID, ct) is { IsSuccess: true } member
+            && member.Entity.Nickname.OrDefault(null) is { } nickname)
+            return nickname;
+
+        return user.GlobalName.OrDefault(null) ?? user.Username;
+    }
 
     /// <summary>
     /// A message as if the player had typed the command in game chat, which is where its replies go.
@@ -130,8 +151,9 @@ public class CommandBridge(
         var guild = channel.IsSuccess ? channel.Entity.GuildID : default;
 
         // A player who isn't in Discord any more (or a made-up one, in test data) still gets a name to be called by
-        var user = await users.GetUserAsync(userID, ct);
-        return new Player(MessageFrom(gameChat, user.IsSuccess ? user.Entity : StandIn(userID)), guild);
+        var found = await users.GetUserAsync(userID, ct);
+        var user = found.IsSuccess ? found.Entity : StandIn(userID);
+        return new Player(MessageFrom(gameChat, user), guild, await NameOfAsync(user, guild, ct));
     }
 
     private static IUser StandIn(Snowflake userID) => new User(userID, "player", 0, default, null);
@@ -180,9 +202,9 @@ public class CommandBridge(
             .ToDictionary(o => o.Key, o => (IReadOnlyList<string>)[o.Value.Trim()], StringComparer.OrdinalIgnoreCase);
     }
 
-    private static IReadOnlyList<ReplyMessage> Replies(IEnumerable<IMessage> messages) =>
+    private static IReadOnlyList<ReplyMessage> Replies(IEnumerable<IMessage> messages, string byline) =>
         messages.Select(m => new ReplyMessage(
-            string.IsNullOrEmpty(m.Content) ? null : m.Content,
+            ReplyCapture.WithoutByline(byline, m.Content) is { Length: > 0 } content ? content : null,
             m.Embeds.Select(ToReply).ToList())).ToList();
 
     private static ReplyEmbed ToReply(IEmbed embed) => new(

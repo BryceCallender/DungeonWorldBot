@@ -1201,6 +1201,11 @@ button.command.runnable .note { font-weight: 600; font-size: .8rem; color: var(-
 .resource-counter .tool:disabled { opacity: .4; cursor: default; }
 .resource-value { min-width: 1.6rem; text-align: center; font-size: 1.15rem; }
 
+/* The six stats atop the Play panel, each a big tap target to roll +stat */
+.quick-stats { display: flex; flex-direction: column; gap: .5rem; }
+.quick-stats .quick-group { margin: 0; }
+.quick-stats button.stat.rollable { min-height: 3.4rem; }
+
 /* Any die in one tap, a plain 2d6 first, and whatever's typed like 3d6+1 */
 .quick-dice-section { display: flex; flex-direction: column; gap: .5rem; padding-top: .8rem; border-top: 1px solid var(--border); }
 .quick-dice-section .quick-group { margin: 0; }
