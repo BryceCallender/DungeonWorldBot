@@ -173,6 +173,10 @@ public static class ClassGuides
                     "Lose 1 on a 7-9 Elemental Attack. When you or your Elemental would take damage, spend 1 to negate it. " +
                     "At 0 it breaks free.",
                     Cmd("/resource spend", "Control"), Cmd("/resource show")),
+                Step("Later: bend the elements",
+                    "Take **Bender of the Elements** and gain its hold after the roll: 3 on a 10+, 1 on a 7-9. " +
+                    "Spend 1 per option while you concentrate, and reset it when you stop.",
+                    Cmd("/resource gain", "Bender Hold"), Cmd("/resource spend", "Bender Hold"), Cmd("/resource reset", "Bender Hold")),
             ]),
 
         [ClassType.Necromancer] = new(

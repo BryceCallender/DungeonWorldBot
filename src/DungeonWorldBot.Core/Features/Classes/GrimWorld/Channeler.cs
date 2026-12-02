@@ -105,5 +105,6 @@ public static class Channeler
         resources:
         [
             new ClassResource("Control", "Gained from Summon Elemental (1d4). Lost to block damage or on a 7-9 Elemental Attack. At 0, your Elemental breaks free."),
+            new ClassResource("Bender Hold", "Held from Bender of the Elements (3 on a 10+, 1 on a 7-9). Spend 1 for 1 option while you do nothing but concentrate.", GrantedBy: "Bender of the Elements"),
         ]);
 }
