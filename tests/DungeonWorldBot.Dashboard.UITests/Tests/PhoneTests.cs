@@ -1,0 +1,64 @@
+using DungeonWorldBot.Dashboard.UITests.Infrastructure;
+using static Microsoft.Playwright.Assertions;
+
+namespace DungeonWorldBot.Dashboard.UITests.Tests;
+
+/// <summary>
+/// The dashboard on a phone: the tab bar along the bottom takes over from the top bar's links.
+/// </summary>
+public class PhoneTests(PlayerDashboard fixture) : PlayerTest(fixture)
+{
+    private async Task<Pages.PartyPage> OpenOnAPhoneAsync()
+    {
+        await Page.SetViewportSizeAsync(390, 844);
+        return await OpenPartyAsync();
+    }
+
+    [Fact]
+    public async Task TheTabBar_StandsInForTheTopBar()
+    {
+        var party = await OpenOnAPhoneAsync();
+
+        await Expect(party.PhoneNav.TabBar).ToBeVisibleAsync();
+        await Expect(party.MainNav).ToBeHiddenAsync();
+        foreach (var tab in new[] { "Party", "Scenes", "Sessions" })
+            await Expect(party.PhoneNav.Tab(tab)).ToBeVisibleAsync();
+        Assert.Empty(ScriptErrors);
+    }
+
+    [Fact]
+    public async Task More_ListsTheRest_AndLeadsThere()
+    {
+        var party = await OpenOnAPhoneAsync();
+
+        await party.PhoneNav.OpenMoreAsync();
+        await Expect(party.PhoneNav.MoreLink("All commands")).ToBeVisibleAsync();
+        await party.PhoneNav.MoreLink("Rulebook").ClickAsync();
+
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/rules$"));
+    }
+
+    [Fact]
+    public async Task ThePlayTab_OpensThePlayPanel()
+    {
+        var party = await OpenOnAPhoneAsync();
+
+        await party.PhoneNav.PlayTab.ClickAsync();
+
+        await party.PlayPanel.WaitUntilLoadedAsync();
+        await Expect(party.PlayPanel.Playing).ToHaveTextAsync(GameSeed.Druid.Name);
+    }
+
+    [Fact]
+    public async Task ThePageNeverScrollsSideways()
+    {
+        await OpenOnAPhoneAsync();
+
+        foreach (var path in new[] { "", "actions", "sessions", "npcs", "rules", $"character/{GameSeed.Druid.ID}" })
+        {
+            await Page.GotoAsync(path);
+            var overflow = await Page.EvaluateAsync<int>("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+            Assert.True(overflow <= 0, $"/{path} is {overflow}px wider than the phone");
+        }
+    }
+}
