@@ -9,4 +9,5 @@
   <Project Path="src/DungeonWorldBot.Data/DungeonWorldBot.Data.csproj" />
   <Project Path="src/DungeonWorldBot/DungeonWorldBot.csproj" />
   <Project Path="tests/DungeonWorldBot.Tests/DungeonWorldBot.Tests.csproj" />
+  <Project Path="tests/DungeonWorldBot.Dashboard.UITests/DungeonWorldBot.Dashboard.UITests.csproj" />
 </Solution>

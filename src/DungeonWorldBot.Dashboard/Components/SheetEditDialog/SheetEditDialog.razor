@@ -1,0 +1,81 @@
+@namespace DungeonWorldBot.Dashboard.Components
+@using DungeonWorldBot.Rules
+@* Changing a character's sheet by hand (see CharacterEditor), opened by the Edit sheet button on their sheet: armor and
+   damage after new gear, alignment and race. Whoever runs the game also sees their stats and level, which players only
+   raise by leveling up. *@
+<Modal Id="@CharacterEditor.Dialog" Title="@($"Edit {View.Name}")" Action="@($"api/characters/{View.ID}/sheet")" SubmitLabel="Save" Errors="Errors">
+    <div class="desk-fields">
+        <fieldset class="desk-modifiers">
+            <legend class="field-label">Armor, before temporary armor</legend>
+            @foreach (var type in Enum.GetValues<ArmorType>())
+            {
+                <Field Label="@type.ToString()">
+                    <input class="filter" type="number" name="@CharacterEditor.ArmorField(type)" value="@DamageRules.BaseArmor(Character, type)"
+                           min="0" max="@CharacterEditor.MaxArmor" required />
+                </Field>
+            }
+        </fieldset>
+        <div class="field-row">
+            <Field Label="Damage dice">
+                <input class="filter" name="damageDice" value="@Character.DamageModifier" maxlength="@CharacterEditor.MaxDiceLength"
+                       placeholder="Their class's" />
+            </Field>
+            <Field Label="Damage from gear">
+                <input class="filter" type="number" name="damageFromGear" value="@Character.DamageRating"
+                       min="-@CharacterEditor.MaxDamageFromGear" max="@CharacterEditor.MaxDamageFromGear" required />
+            </Field>
+        </div>
+        <div class="field-row">
+            <Field Label="Alignment">
+                <select class="filter" name="alignment">
+                    @foreach (var alignment in Enum.GetValues<Alignment>())
+                    {
+                        <option value="@alignment" selected="@(alignment == Character.Alignment)">@PartyReader.Spaced(alignment.ToString())</option>
+                    }
+                </select>
+            </Field>
+            <Field Label="Race">
+                <select class="filter" name="race">
+                    @foreach (var race in Enum.GetValues<Race>())
+                    {
+                        <option value="@race" selected="@(race == Character.Race)">@race</option>
+                    }
+                </select>
+            </Field>
+        </div>
+        @if (GameMaster)
+        {
+            <fieldset class="desk-modifiers">
+                <legend class="field-label">Stats</legend>
+                @foreach (var stat in Character.Stats.OrderBy(s => s.StatType))
+                {
+                    <Field Label="@stat.StatType.ToString().ToUpper()">
+                        <input class="filter" type="number" name="@CharacterEditor.StatField(stat.StatType)" value="@stat.Value"
+                               min="@CharacterEditor.MinStat" max="@CharacterEditor.MaxStat" required />
+                    </Field>
+                }
+            </fieldset>
+            <Field Label="Level" Class="count">
+                <input class="filter" type="number" name="level" value="@Character.Level" min="1" max="@CharacterEditor.MaxLevel" required />
+            </Field>
+            <p class="small">CON sets their max HP. A higher level gives stat points to spend, as /dm level set does.</p>
+        }
+        <p class="small">Saved straight to their sheet, without a post in game chat.</p>
+    </div>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired]
+    public CharacterView View { get; set; } = null!;
+
+    /// <summary>
+    /// Whether the viewer runs the game, and so can change stats and level too.
+    /// </summary>
+    [Parameter]
+    public bool GameMaster { get; set; }
+
+    [Parameter]
+    public FormErrors Errors { get; set; } = FormErrors.None;
+
+    private Character Character => View.Character;
+}

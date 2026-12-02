@@ -11,6 +11,11 @@
             <h1>@View.Name</h1>
             <a class="story-link" href="@View.Url/story"><Icon Name="notes" />Story →</a>
             <a class="story-link" href="@View.Url/timeline"><Icon Name="clock" />Timeline →</a>
+            @* The dialog is on the sheet (SheetEditDialog) *@
+            @if (CharacterEditor.CanEdit(View.Character.ID.Value, Viewer))
+            {
+                <button type="button" class="story-link" data-open-dialog="@CharacterEditor.Dialog"><Icon Name="pen" />Edit sheet</button>
+            }
         </div>
         @* Their tokens on the board show it. app.js shrinks the picture and sends it as soon as one's picked. *@
         @if (PortraitEndpoints.CanChange(View.Character.ID.Value, Viewer))

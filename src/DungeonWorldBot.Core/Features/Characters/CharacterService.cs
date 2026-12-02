@@ -168,7 +168,7 @@ public class CharacterService(DungeonWorldContext dungeonWorldContext, ICommandU
         await dungeonWorldContext.SaveChangesAsync();
     }
 
-    public async Task UpdateCharacterDamageModifierAsync(Character character, string modifier)
+    public async Task UpdateCharacterDamageModifierAsync(Character character, string? modifier)
     {
         character.DamageModifier = modifier;
         await dungeonWorldContext.SaveChangesAsync();

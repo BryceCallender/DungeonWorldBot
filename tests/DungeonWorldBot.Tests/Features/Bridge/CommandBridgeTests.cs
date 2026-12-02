@@ -101,14 +101,26 @@ public sealed class CommandBridgeTests : IDisposable
         Assert.Equal("🐾 Fern becomes a Wolf", embed.Title);
         Assert.Contains(embed.Fields, f => f.Name == ShapeshiftRules.HoldName);
 
-        var (channel, _) = Assert.Single(_discord.Posted);
-        Assert.Equal(GameChat, channel.Value);
+        var posted = Assert.Single(_discord.Posted);
+        Assert.Equal(GameChat, posted.Channel.Value);
 
         await using var context = _db.CreateContext();
         var fern = await new CharacterService(context).GetCharacterMovesAsync(DruidID);
         Assert.Equal("Wolf", ShapeshiftRules.FormName(fern!));
         // Counted in their roll stats, as a roll in game chat
         Assert.Equal(DruidID, (await context.Rolls.SingleAsync()).UserID);
+    }
+
+    [Fact]
+    public async Task Run_SaysInGameChatWhoRanIt_ButNotOnTheDashboard()
+    {
+        await AddDruidAsync();
+
+        var result = await SendAsync("shapeshift into", new() { ["form"] = "wolf", ["bonus"] = "1" });
+
+        // Discord doesn't know them in tests, so they're the stand-in "player"
+        Assert.Equal("-# player used /shapeshift into from the dashboard", Assert.Single(_discord.Posted).Content);
+        Assert.Null(Assert.Single(result.Reply!.Messages).Content);
     }
 
     [Fact]

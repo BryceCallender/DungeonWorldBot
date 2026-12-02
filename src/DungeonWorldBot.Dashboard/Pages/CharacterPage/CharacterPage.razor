@@ -172,9 +172,18 @@
 </div>
 </div>
 
+@if (CharacterEditor.CanEdit(c.Character.ID.Value, Viewer))
+{
+    <SheetEditDialog View="c" GameMaster="Viewer.CanRunGame" Errors="new(Dialog, Error)" />
+}
+
 @code {
     [Parameter]
     public string Id { get; set; } = string.Empty;
+
+    // Set by the sheet's form when something was wrong: the dialog to reopen, and what to say in it
+    [SupplyParameterFromQuery] public string? Dialog { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
 
     private CharacterView? _view;
     private string? _portrait;

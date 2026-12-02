@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The dashboard in a real browser: it's run on Kestrel over a seeded test database, with a stand-in for the bot, and
+       driven through page objects (Pages/). The browser comes from `dotnet run scripts/install-playwright.cs`. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The bot, for the real command list the dashboard offers (CommandCatalogBuilder) -->
+    <ProjectReference Include="..\..\src\DungeonWorldBot\DungeonWorldBot.csproj" />
+    <ProjectReference Include="..\..\src\DungeonWorldBot.Dashboard\DungeonWorldBot.Dashboard.csproj" />
+  </ItemGroup>
+
+</Project>
