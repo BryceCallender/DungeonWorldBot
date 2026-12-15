@@ -121,7 +121,13 @@
 .board-rail ::deep .icon { width: 18px; height: 18px; }
 .board-rail hr { width: 60%; margin: .2rem 0; border: 0; border-top: 1px solid var(--border); }
 
-.tool.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+/* The rail's tools sit quietly on it, without a box each, so the one that's on is what stands out */
+.board-rail .tool { border-color: transparent; background: transparent; color: var(--muted); transition: background-color .12s, color .12s; }
+.board-rail .tool:hover { border-color: transparent; background: var(--surface-2); color: var(--text); }
+.board-rail .tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.tool.on,
+.board-rail .tool.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 
 /* Two columns, so the rail fits on shorter screens */
 .swatches { display: grid; grid-template-columns: repeat(2, 18px); gap: 6px; padding: 2px 0; }
@@ -133,10 +139,16 @@
     border-radius: 50%;
     border: 2px solid transparent;
     background: var(--swatch);
+    /* A faint rim, so the dark grays still show on the dark rail */
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12);
     cursor: pointer;
+    transition: transform .12s;
 }
 
-.swatch.on { outline: 2px solid var(--text); outline-offset: 1px; }
+.swatch:hover { transform: scale(1.15); }
+/* A ring around the color that's on, with a gap of the rail's own color between, so the ring never blends into it */
+.swatch.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.swatch:focus-visible, .width:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Thicknesses: a dot of each size, in a square of four */
 .widths { display: grid; grid-template-columns: repeat(2, 22px); gap: 4px; padding: 2px 0; }
@@ -351,9 +363,12 @@
     pointer-events: none;
 }
 
+/* Marked in the accent, like the tool that's on, since it's saying what the board is waiting for */
 #container ::deep .board-hint {
     background: var(--surface);
     border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    font-weight: 500;
 }
 
 #container ::deep .board-toast {
@@ -399,7 +414,18 @@
     overflow-y: auto;
 }
 
-.board-side h2 { margin: 0; font-size: .8rem; font-weight: 600; color: var(--muted); }
+/* A small label like the encounter panel's Party and Enemies above it, with a line between them */
+.board-side h2 {
+    margin: .25rem 0 0;
+    padding-top: .5rem;
+    border-top: 1px solid var(--border);
+    font-size: .7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--muted);
+}
+.board-side h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 
 .token-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .15rem; }
 
@@ -420,7 +446,8 @@
 }
 
 .token-list ::deep button:hover { background: var(--surface-2); }
-.token-list ::deep .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+/* A little copy of the token, white rim and all */
+.token-list ::deep .dot { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .85), 0 1px 2px rgb(0 0 0 / .3); }
 .token-list ::deep .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The × beside each token: quiet until you're on its row, so the list stays calm */
@@ -443,7 +470,9 @@
 @media (hover: none) { .token-list ::deep button.remove { opacity: 1; } }
 
 .token-empty { margin: 0; font-size: .8rem; color: var(--muted); }
-.token-add { margin-top: .25rem; }
+/* Dashed, as a place for something new to go, and quieter than the fight's own buttons above */
+.token-add { margin-top: .25rem; border-style: dashed; background: transparent; color: var(--muted); }
+.token-add:hover { border-style: solid; }
 
 /* A screen too short for the rail's tools in one column (they need about 800px), and scenes shown side by side, get
    two: tools in pairs, a full-width row each for the colors, any color and the thicknesses, then undo and zoom at the bottom.
