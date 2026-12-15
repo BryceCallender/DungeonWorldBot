@@ -1100,6 +1100,13 @@ body.play-docked .play-moves button.command.runnable[data-key]::after {
 .quick-sheet .modal-head { padding: .8rem 1.2rem; }
 .quick-sheet .modal-head select { flex: 1; }
 .quick-body { display: block; padding-bottom: 1.4rem; }
+
+/* The filter box under the panel's head (commands.js): while it has something typed, only the commands that match
+   show, so what's rolled rather than run steps aside */
+.quick-search { flex: none; padding: .6rem 1.2rem; border-bottom: 1px solid var(--border); }
+.quick-search .filter { width: 100%; }
+.quick-body button.command.runnable[hidden], .quick-body [data-quick-group][hidden] { display: none; }
+.quick-body.filtering :is(.quick-stats, .quick-dice-section, .fight-strip, .quick-resources, .quick-panel > .muted) { display: none; }
 .quick-panel { display: flex; flex-direction: column; gap: .75rem; }
 :is(.quick-panel, .play-moves) .guide-steps h3, .quick-group { margin: .4rem 0 .35rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .quick-heading { margin: .6rem 0 0; padding-top: .8rem; border-top: 1px solid var(--border); font-size: 1rem; }

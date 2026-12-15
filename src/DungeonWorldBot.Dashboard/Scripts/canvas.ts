@@ -21,8 +21,9 @@ const tokens = new Konva.Layer();                          // pieces you can mov
 const handles = new Konva.Layer();                         // the box and corners around selected text
 const others = new Konva.Layer({ listening: false });      // other people's cursors and half-drawn strokes
 const badges = new Konva.Layer({ listening: false });      // conditions over fighters' tokens, never saved
+const fog = new Konva.Layer({ name: 'fog', listening: false });   // fog of war over everything (see Fog of war)
 const effects = new Konva.Layer({ listening: false });     // damage numbers floating off tokens, never saved
-stage.add(grid, pictures, drawing, tokens, badges, handles, others, effects);
+stage.add(grid, pictures, drawing, tokens, badges, fog, handles, others, effects);
 
 // The part of the board you can see, in board units
 function visibleArea() {
@@ -169,7 +170,8 @@ function pointer() {
 
 // ---- Items: turning saved JSON into shapes and back ----------------------------------------------------------------
 
-const layerFor = (type: CanvasItemType) => (type === 'token' ? tokens : type === 'image' ? pictures : drawing);
+const layers: Partial<Record<CanvasItemType, Konva.Layer>> = { token: tokens, image: pictures, fog };
+const layerFor = (type: CanvasItemType) => layers[type] ?? drawing;
 
 // The node an item is saved as: the shape itself, or the group a token's circle and label sit in
 function itemOf(shape: Konva.Node): Konva.Node | null {
@@ -257,6 +259,9 @@ function addItem(id: string, type: CanvasItemType, json: ItemJson, author?: stri
     node.id(id);
     prepare(node, type);
     layerFor(type).add(node as Konva.Shape | Konva.Group);
+    // Fog on a picture goes where the picture is, whichever of them arrives first
+    if (type === 'image') followPicture(node);
+    if (type === 'fog') placeFog(node);
     if (wasSelected) select(node);
     if (type === 'token') listTokens();
     return node;
@@ -273,6 +278,7 @@ function removeItem(node: Konva.Node) {
 function load(items: SavedItem[]) {
     drawing.destroyChildren();
     tokens.destroyChildren();
+    fog.destroyChildren();
     locked.clear();
     for (const item of items) addItem(item.id, item.type, item.item, item.authorID);
     listTokens();
@@ -407,9 +413,12 @@ const pulsing = new Map<Konva.Node, { size: number; tween: Konva.Tween }>();
 
 // ---- Tools ---------------------------------------------------------------------------------------------------------
 
-type Tool = 'pen' | 'erase' | 'move' | 'token' | 'text' | 'shape';
+type Tool = 'pen' | 'erase' | 'move' | 'token' | 'text' | 'shape' | 'fog';
 type ShapeKind = 'rect' | 'ellipse' | 'line' | 'arrow';
 let shapeKind: ShapeKind = 'rect';
+// What the fog tool does: hide or reveal, with a brush or a dragged-out box
+type FogKind = 'hide-brush' | 'reveal-brush' | 'hide-rect' | 'reveal-rect';
+let fogKind: FogKind = 'hide-brush';
 let tool: Tool = 'move';
 let color = (document.querySelector<HTMLElement>('[data-color].on')?.dataset.color) ?? '#7F77DD';
 const widthButtons = [...document.querySelectorAll<HTMLElement>('[data-width]')];
@@ -418,6 +427,9 @@ let penWidth = Number(document.querySelector<HTMLElement>('[data-width].on')?.da
 // The strip of shape kinds beside the Shape button, which opens like a menu and closes once you've picked
 const shapeTool = document.querySelector<HTMLElement>('.shape-tool')!;
 const showShapes = (open: boolean) => shapeTool.classList.toggle('open', open);
+// The fog's strip works the same way. Only whoever runs the game has it.
+const fogTool = document.querySelector<HTMLElement>('.fog-tool');
+const showFogKinds = (open: boolean) => fogTool?.classList.toggle('open', open);
 
 // Marks a toolbar button chosen or not: .on for its look, aria-pressed so screen readers hear which one is picked
 function markOn(button: Element, on: boolean) {
@@ -428,7 +440,9 @@ function markOn(button: Element, on: boolean) {
 function setTool(next: Tool) {
     // Watching, Move is the only tool, for panning
     if (viewOnly && next !== 'move') return;
+    if (next === 'fog' && !runsFights) return;
     if (next !== 'shape') showShapes(false);
+    if (next !== 'fog') showFogKinds(false);
     tool = next;
     container.dataset.tool = next;                         // for the cursor, in ScenePage.razor.css
     document.querySelectorAll<HTMLElement>('.board-rail [data-tool]').forEach(b => markOn(b, b.dataset.tool === next));
@@ -450,8 +464,8 @@ function pickColor(next: string, swatch: Element) {
 function pickWidth(button: HTMLElement) {
     penWidth = Number(button.dataset.width);
     widthButtons.forEach(b => markOn(b, b === button));
-    // Like a color: you want to draw with it, unless you're about to drag out a shape
-    if (tool !== 'shape') setTool('pen');
+    // Like a color: you want to draw with it, unless you're about to drag out a shape or brush fog that size
+    if (tool !== 'shape' && tool !== 'fog') setTool('pen');
 }
 
 // [ and ] step to the next thinner or thicker
@@ -480,7 +494,11 @@ document.querySelector('.board-page')!.addEventListener('click', e => {
     if (!button) return;
     // The Shape button opens its strip; clicking it again while it's open closes it
     if (button.dataset.tool === 'shape') showShapes(!(tool === 'shape' && shapeTool.classList.contains('open')));
+    if (button.dataset.tool === 'fog') showFogKinds(!(tool === 'fog' && fogTool?.classList.contains('open')));
     if (button.dataset.tool) setTool(button.dataset.tool as Tool);
+    if (button.dataset.fog) pickFogKind(button);
+    if (button.dataset.fogAll === 'hide') fogAll();
+    if (button.dataset.fogAll === 'clear') clearFog();
     if (button.dataset.color) pickColor(button.dataset.color, button);
     if (button.dataset.width) pickWidth(button);
     if (button.hasAttribute('data-undo')) undo();
@@ -497,7 +515,7 @@ document.querySelector('.board-page')!.addEventListener('click', e => {
     if (button.dataset.zoom === 'fit') fitView();
 });
 
-const keys: Record<string, Tool> = { p: 'pen', e: 'erase', m: 'move', x: 'text', s: 'shape' };
+const keys: Record<string, Tool> = { p: 'pen', e: 'erase', m: 'move', x: 'text', s: 'shape', f: 'fog' };
 document.addEventListener('keydown', e => {
     // Typing text on the board, or anywhere else, isn't a shortcut; nor is anything in an open dialog
     if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable], dialog')) return;
@@ -518,8 +536,9 @@ document.addEventListener('keyup', e => {
 // Like a menu: pressing anywhere else (the board included) or Escape closes the shape strip
 document.addEventListener('pointerdown', e => {
     if (!(e.target as HTMLElement).closest('.shape-tool')) showShapes(false);
+    if (!(e.target as HTMLElement).closest('.fog-tool')) showFogKinds(false);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') showShapes(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { showShapes(false); showFogKinds(false); } });
 
 // What you've changed, newest last, for undo: each item as it was before, so undoing puts it back that way. Something
 // you added has no before, so undoing takes it away.
@@ -532,12 +551,13 @@ interface Change {
 }
 const history: Change[] = [];
 
-const typeOf = (node: Konva.Node): CanvasItemType =>
-    node.getLayer() === tokens ? 'token'
-        : node.getLayer() === pictures ? 'image'
-        : node instanceof Konva.Text ? 'text'
-        : node.hasName('shape') ? 'shape'
-        : 'stroke';
+// The other way from layerFor: tokens, pictures and fog by their layer, everything else on the drawing by what it is
+function typeOf(node: Konva.Node): CanvasItemType {
+    const byLayer = Object.entries(layers).find(([, layer]) => layer === node.getLayer());
+    if (byLayer) return byLayer[0] as CanvasItemType;
+    if (node instanceof Konva.Text) return 'text';
+    return node.hasName('shape') ? 'shape' : 'stroke';
+}
 
 // A copy of the item as it's saved, which later changes to the node can't reach
 const snapshot = (node: Konva.Node) => JSON.parse(node.toJSON()) as ItemJson;
@@ -613,6 +633,8 @@ stage.on('pointerdown', e => {
     } else if (tool === 'shape') {
         shapeDraft = { node: newShape(shapeKind, x, y), start: { x, y } };
         drawing.add(shapeDraft.node);
+    } else if (tool === 'fog') {
+        startFog(x, y);
     } else if (tool === 'text') {
         // Clicking existing text edits it; clicking anywhere else starts new text there
         const target = e.target instanceof Konva.Text && e.target.getLayer() === drawing ? e.target : null;
@@ -634,6 +656,8 @@ stage.on('pointermove', () => {
         stroke.timer ??= window.setTimeout(sendProgress, 50);
     } else if (shapeDraft) {
         sizeShape(shapeDraft.node, shapeDraft.start, { x, y }, shiftHeld);
+    } else if (fogDraft) {
+        growFog({ x, y });
     } else if (erasing) {
         eraseHere();
     }
@@ -649,6 +673,7 @@ function sendProgress() {
 window.addEventListener('pointerup', () => {
     erasing = false;
     if (shapeDraft) finishShape();
+    if (fogDraft) finishFog();
     if (!stroke) return;
     if (stroke.timer) clearTimeout(stroke.timer);
     sendProgress();
@@ -727,6 +752,147 @@ function finishShape() {
     remember('added', node);
 }
 
+// ---- Fog of war ----------------------------------------------------------------------------------------------------
+
+// Whoever runs the game paints fog over the board and wipes holes in it. Each brush stroke or box is an item of its own
+// on the fog layer, saved and shared like anything else; revealing ones cut through the fog drawn before them. Players
+// see it solid, while whoever runs the game sees through it, so they can still read the map. Only they can change it:
+// the server refuses anyone else.
+const FOG_COLOR = '#2a2c33';
+// The brush is this many times the pen's thickness, since fog covers rooms, not lines
+const FOG_BRUSH = 8;
+// "Fog all" covers this far in every direction, further than anyone can zoom out to see
+const FOG_REACH = 100_000;
+const DM_FOG_OPACITY = 0.45;
+
+// See-through on the layer's own canvas rather than with Konva's opacity, which goes on each stroke by itself, so
+// overlapping fog would darken and revealing would only half clear it. The thumbnail draws the layer afresh, without
+// this, so it always shows the fog solid, as the players see it.
+fog.getNativeCanvasElement().style.opacity = String(runsFights ? DM_FOG_OPACITY : 1);
+
+// The fog being brushed or dragged out, from where it started, and the picture it was started on, if any
+let fogDraft: { node: Konva.Shape; start: { x: number; y: number }; picture: Konva.Node | null } | null = null;
+
+// Fog drawn on a picture (like a map) belongs to it: it keeps where the picture was and how big when it was drawn, its
+// `anchor`, so when the picture's dragged or resized the fog goes with it, for everyone, without being saved again.
+interface FogAnchor { id: string; x: number; y: number; width: number; height: number }
+const anchorOf = (node: Konva.Node): FogAnchor | undefined => node.getAttr('anchor');
+
+// The picture's box on the board, mid-resize too, when the handles have only scaled it so far
+const boxOf = (picture: Konva.Node) =>
+    ({ x: picture.x(), y: picture.y(), width: picture.width() * picture.scaleX(), height: picture.height() * picture.scaleY() });
+
+// Ties fog to a picture as it is now. Its shape moves into the fog's offset first, so its position and scale are free
+// to follow the picture.
+function anchorTo(node: Konva.Node, picture: Konva.Node) {
+    node.offset({ x: -node.x(), y: -node.y() });
+    node.position({ x: 0, y: 0 });
+    node.setAttr('anchor', { id: picture.id(), ...boxOf(picture) });
+}
+
+// Stretches and moves the fog from where its picture was to where it is now
+function placeOn(node: Konva.Node, anchor: FogAnchor, picture: Konva.Node) {
+    const box = boxOf(picture);
+    const scale = { x: box.width / anchor.width, y: box.height / anchor.height };
+    node.scale(scale);
+    node.position({ x: box.x - anchor.x * scale.x, y: box.y - anchor.y * scale.y });
+}
+
+function placeFog(node: Konva.Node) {
+    const anchor = anchorOf(node);
+    const picture = anchor && pictures.findOne('#' + anchor.id);
+    if (anchor && picture) placeOn(node, anchor, picture);
+}
+
+// After a picture moves or changes size, by you or anyone else
+function followPicture(picture: Konva.Node) {
+    for (const node of fog.getChildren())
+        if (anchorOf(node)?.id === picture.id()) placeOn(node, anchorOf(node)!, picture);
+}
+
+pictures.on('dragmove dragend', e => followPicture(e.target));
+
+const fogBlend = (kind: FogKind): GlobalCompositeOperation => (kind.startsWith('reveal') ? 'destination-out' : 'source-over');
+
+function newFog(kind: FogKind, x: number, y: number): Konva.Shape {
+    const look = { id: crypto.randomUUID(), globalCompositeOperation: fogBlend(kind) };
+    if (kind.endsWith('rect')) return new Konva.Rect({ ...look, x, y, width: 0, height: 0, fill: FOG_COLOR });
+    // Starting with the point twice, so a click without a drag still leaves a round dab
+    return new Konva.Line({
+        ...look, points: [x, y, x, y], stroke: FOG_COLOR, strokeWidth: penWidth * FOG_BRUSH, lineCap: 'round', lineJoin: 'round', tension: 0.5,
+    });
+}
+
+function startFog(x: number, y: number) {
+    const picture = pictures.getIntersection(stage.getPointerPosition()!);
+    fogDraft = { node: newFog(fogKind, x, y), start: { x, y }, picture };
+    fog.add(fogDraft.node);
+}
+
+function growFog(at: { x: number; y: number }) {
+    const { node, start } = fogDraft!;
+    if (!(node instanceof Konva.Line)) {
+        sizeShape(node, start, at, shiftHeld);
+        return;
+    }
+    const points = node.points();
+    // Points closer than this to the last add size, not shape
+    if (Math.hypot(at.x - points[points.length - 2], at.y - points[points.length - 1]) < 4) return;
+    node.points(points.concat(at.x, at.y));
+}
+
+function finishFog() {
+    const { node, picture } = fogDraft!;
+    fogDraft = null;
+    // A click without a drag isn't a box
+    if (node instanceof Konva.Rect && Math.min(node.width(), node.height()) < 4) { node.destroy(); return; }
+    saveFog(node, picture);
+}
+
+function saveFog(node: Konva.Shape, picture: Konva.Node | null) {
+    if (picture) anchorTo(node, picture);
+    live?.addItem(node.id(), 'fog', node.toObject());
+    remember('added', node);
+}
+
+// From a picture's right-click menu: fog over all of it, which goes wherever the picture does
+function coverInFog(picture: Konva.Node) {
+    const cover = new Konva.Rect({ id: crypto.randomUUID(), ...boxOf(picture), fill: FOG_COLOR });
+    fog.add(cover);
+    saveFog(cover, picture);
+}
+
+function pickFogKind(button: HTMLElement) {
+    fogKind = button.dataset.fog as FogKind;
+    document.querySelectorAll('[data-fog]').forEach(b => markOn(b, b === button));
+    setTool('fog');
+    showFogKinds(false);
+}
+
+// Takes every bit of fog off the board, for everyone
+function removeAllFog() {
+    for (const node of [...fog.getChildren()]) {
+        live?.removeItem(node.id());
+        removeItem(node);
+    }
+}
+
+// Covers the whole board, then picks the brush that reveals, since that's what comes next
+function fogAll() {
+    removeAllFog();
+    const cover = new Konva.Rect({
+        id: crypto.randomUUID(), x: -FOG_REACH, y: -FOG_REACH, width: FOG_REACH * 2, height: FOG_REACH * 2, fill: FOG_COLOR,
+    });
+    fog.add(cover);
+    live?.addItem(cover.id(), 'fog', cover.toObject());
+    pickFogKind(document.querySelector<HTMLElement>('[data-fog="reveal-brush"]')!);
+}
+
+function clearFog() {
+    showFogKinds(false);
+    if (fog.hasChildren() && window.confirm('Clear all the fog? Players will see the whole board.')) removeAllFog();
+}
+
 // ---- Moving and scaling text, shapes and pictures --------------------------------------------------------------------------------------
 
 // Konva's Transformer draws a box with corner handles around whatever it's given. Dragging a corner scales the text,
@@ -795,6 +961,12 @@ transformer.on('transformend', () => {
     live?.addItem(shape.id(), shape instanceof Konva.Text ? 'text' : 'image', shape.toObject());
 });
 
+// A picture's fog stretches with it as the handles are dragged, and settles once the new size is saved
+transformer.on('transform transformend', () => {
+    const shape = selected();
+    if (shape?.getLayer() === pictures) followPicture(shape);
+});
+
 // Double-click text with the Move tool to change the words
 drawing.on('dblclick dbltap', e => {
     if (tool === 'move' && !viewOnly && e.target instanceof Konva.Text) {
@@ -814,6 +986,10 @@ pictureMenu.setAttribute('role', 'menu');
 const lockButton = Object.assign(document.createElement('button'), { type: 'button' });
 lockButton.setAttribute('role', 'menuitem');
 pictureMenu.append(lockButton);
+// Whoever runs the game can also hide all of a picture under fog that goes wherever it does (see Fog of war)
+const coverButton = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cover in fog', hidden: !runsFights });
+coverButton.setAttribute('role', 'menuitem');
+pictureMenu.append(coverButton);
 container.append(pictureMenu);
 
 let menuFor: Konva.Node | null = null;
@@ -850,6 +1026,12 @@ stage.on('contextmenu', e => {
     if (!picture) return;
     e.evt.preventDefault();
     showPictureMenu(picture, at);
+});
+
+coverButton.addEventListener('click', () => {
+    const picture = menuFor;
+    hidePictureMenu();
+    if (picture && runsFights) coverInFog(picture);
 });
 
 lockButton.addEventListener('click', () => {
@@ -1384,8 +1566,9 @@ async function upload(file: File, largest: number) {
 // The board point in the middle of what you can see
 const viewCenter = () => stage.getAbsoluteTransform().copy().invert().point({ x: stage.width() / 2, y: stage.height() / 2 });
 
-// A map or handout on the board, centered where you're looking (or where it was dropped), at most 800 by 600 units
-async function addPicture(file: File, at = viewCenter()) {
+// A map or handout on the board, centered where you're looking (or where it was dropped), at most 800 by 600 units.
+// A hidden one comes covered in fog of its own, to reveal bit by bit.
+async function addPicture(file: File, at = viewCenter(), hidden = false) {
     const { url, width, height } = await upload(file, BOARD_PICTURE_SIZE);
     const scale = Math.min(1, 800 / width, 600 / height);
     const picture = new Konva.Image({
@@ -1398,6 +1581,7 @@ async function addPicture(file: File, at = viewCenter()) {
     pictures.add(picture);
     live?.addItem(picture.id(), 'image', picture.toObject());
     remember('added', picture);
+    if (hidden && runsFights) coverInFog(picture);
 }
 
 async function addPictureToken(file: File, at = viewCenter()) {
@@ -1427,38 +1611,42 @@ document.querySelector<HTMLFormElement>('#add-enemies form')?.addEventListener('
     }
 });
 
-// A picture on the board, or a token's picture (only from the sidebar's "+ Image token")
-function addFile(file: File | undefined, asToken: boolean, at?: { x: number; y: number }) {
+// What a picture's for: the board, a token (only from the sidebar's "+ Image token"), or the board under fog (only from
+// the Fog strip's "Hidden picture")
+type PictureUse = 'board' | 'token' | 'hidden';
+
+function addFile(file: File | undefined, use: PictureUse, at?: { x: number; y: number }) {
     if (viewOnly || !file?.type.startsWith('image/')) return;
-    (asToken ? addPictureToken(file, at) : addPicture(file, at))
-        .catch(err => window.alert(`Couldn't add that picture: ${err instanceof Error ? err.message : err}`));
+    const adding = use === 'token' ? addPictureToken(file, at) : addPicture(file, at, use === 'hidden');
+    adding.catch(err => window.alert(`Couldn't add that picture: ${err instanceof Error ? err.message : err}`));
 }
 
-// The rail's picture button and the sidebar's "+ Image token" share one hidden file picker
+// The rail's picture button, the Fog strip's and the sidebar's "+ Image token" share one hidden file picker
 const filePicker = document.querySelector<HTMLInputElement>('[data-file]')!;
-let pickingToken = false;
+let picking: PictureUse = 'board';
 document.querySelector('.board-page')!.addEventListener('click', e => {
     const button = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]');
     if (!button || viewOnly) return;
-    pickingToken = button.dataset.pick === 'token';
+    picking = button.dataset.pick as PictureUse;
+    showFogKinds(false);
     filePicker.value = '';
     filePicker.click();
 });
-filePicker.addEventListener('change', () => addFile(filePicker.files?.[0], pickingToken));
+filePicker.addEventListener('change', () => addFile(filePicker.files?.[0], picking));
 
 // Dropping a picture on the board puts it where it was dropped
 container.addEventListener('dragover', e => e.preventDefault());
 container.addEventListener('drop', e => {
     e.preventDefault();
     stage.setPointersPositions(e);
-    addFile(e.dataTransfer?.files[0], false, stage.getRelativePointerPosition() ?? undefined);
+    addFile(e.dataTransfer?.files[0], 'board', stage.getRelativePointerPosition() ?? undefined);
 });
 
 // Pasting a picture (like a screenshot) puts it in the middle of what you can see
 document.addEventListener('paste', e => {
     if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable], dialog')) return;
     const file = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith('image/'));
-    if (file) { e.preventDefault(); addFile(file, false); }
+    if (file) { e.preventDefault(); addFile(file, 'board'); }
 });
 
 // ---- Watching a fight you're not in -------------------------------------------------------------------------------
@@ -1980,7 +2168,10 @@ try {
             pulse();
         },
         itemAdded: (personId, itemId, type, json) => { addItem(itemId, type, json, personId); pulse(); },
-        itemMoved: (_, itemId, x, y) => stage.findOne('#' + itemId)?.position({ x, y }),
+        itemMoved: (_, itemId, x, y) => {
+            const node = stage.findOne('#' + itemId)?.position({ x, y });
+            if (node?.getLayer() === pictures) followPicture(node);
+        },
         // Moves aren't flashed: a drag sends a dozen a second, which would keep it lit
         itemRemoved: (_, itemId) => { const node = stage.findOne('#' + itemId); if (node) removeItem(node); pulse(); },
         moveAsked: (_, actor) => showRolling(actor),

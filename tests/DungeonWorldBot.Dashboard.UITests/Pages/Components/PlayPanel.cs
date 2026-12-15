@@ -39,6 +39,33 @@ public class PlayPanel(IPage page)
 
     public ILocator EverythingElse => Panel.Locator("details.quick-rest");
 
+    /// <summary>
+    /// The box above the panel that narrows it to the commands typed.
+    /// </summary>
+    public ILocator Filter => Root.Locator("[data-quick-filter]");
+
+    /// <summary>
+    /// Every command tile showing, moves and everything else alike, in the order they're shown.
+    /// </summary>
+    public ILocator ShownCommands => Panel.Locator("button.command.runnable").Filter(new() { Visible = true });
+
+    /// <summary>
+    /// The commands folded under Everything else, showing or not.
+    /// </summary>
+    public ILocator EverythingElseCommands => EverythingElse.Locator("button.command.runnable");
+
+    /// <summary>
+    /// Said when nothing matches what's in the filter box.
+    /// </summary>
+    public ILocator NoMatches => Panel.Locator("[data-quick-none]");
+
+    /// <summary>
+    /// The six stats to roll +stat from.
+    /// </summary>
+    public ILocator Stats => Panel.Locator(".quick-stats");
+
+    public Task FilterAsync(string text) => Filter.FillAsync(text);
+
     public ILocator Die(string die) => Panel.Locator($".quick-dice button[data-run-pick=\"{die}\"]");
 
     public ILocator TwoD6 => Panel.Locator(".quick-dice .quick-2d6");

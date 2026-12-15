@@ -28,6 +28,12 @@
         }
         <button type="button" class="modal-close" data-close-dialog aria-label="Close">×</button>
     </div>
+    @* Narrows the panel to the commands typed (commands.js). Outside the body, so it stays put as that scrolls and
+       keeps what's typed when the body is fetched again. *@
+    <div class="quick-search">
+        <input type="search" class="filter" placeholder="Filter commands…" aria-label="Filter commands" autocomplete="off"
+               data-quick-filter />
+    </div>
     <div class="modal-body quick-body" data-quick-body></div>
 </dialog>
 

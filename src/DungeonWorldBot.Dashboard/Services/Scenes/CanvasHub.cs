@@ -87,7 +87,8 @@ public class CanvasHub(
     public async Task StrokeEnd(string strokeID, JsonElement stroke)
     {
         var (canvas, me) = await ChangerAsync();
-        await store.SaveItemAsync(canvas, CheckID(strokeID), CanvasItemType.Stroke, Check(stroke), me.ID);
+        await CheckFogAsync(canvas, CheckID(strokeID), CanvasItemType.Stroke);
+        await store.SaveItemAsync(canvas, strokeID, CanvasItemType.Stroke, Check(stroke), me.ID);
         await Clients.OthersInGroup(Group(canvas)).StrokeEnd(me.ID, strokeID, stroke);
     }
 
@@ -97,7 +98,8 @@ public class CanvasHub(
     public async Task AddItem(string itemID, CanvasItemType type, JsonElement item)
     {
         var (canvas, me) = await ChangerAsync();
-        await store.SaveItemAsync(canvas, CheckID(itemID), type, Check(item), me.ID);
+        await CheckFogAsync(canvas, CheckID(itemID), type);
+        await store.SaveItemAsync(canvas, itemID, type, Check(item), me.ID);
         await Clients.OthersInGroup(Group(canvas)).ItemAdded(me.ID, itemID, type, item);
     }
 
@@ -118,6 +120,7 @@ public class CanvasHub(
             throw new HubException("Only the DM can remove enemy tokens from the board.");
         if (await store.IsLockedInPlaceAsync(canvas, itemID))
             throw new HubException("That picture is locked. Right-click it to unlock it first.");
+        await CheckFogAsync(canvas, itemID);
         await store.RemoveItemAsync(canvas, itemID);
         await Clients.OthersInGroup(Group(canvas)).ItemRemoved(me.ID, itemID);
     }
@@ -194,6 +197,19 @@ public class CanvasHub(
 
     // With sign-in on, only signed-in members get this far, so being signed in says whether sign-in is on
     private Viewer ViewerOf() => Viewer.From(Context.User, Context.User?.Identity?.IsAuthenticated == true, settings.DungeonMasterID);
+
+    /// <summary>
+    /// Refuses anyone but whoever runs the game drawing fog of war, or changing or taking away fog already there, so
+    /// players can't clear it to peek underneath.
+    /// </summary>
+    /// <param name="type">What they're saving the item as, or null when they're taking it away.</param>
+    private async Task CheckFogAsync(int canvas, string itemID, CanvasItemType? type = null)
+    {
+        if (ViewerOf().CanRunGame)
+            return;
+        if (type == CanvasItemType.Fog || await store.IsFogAsync(canvas, itemID))
+            throw new HubException("Only the DM can change the fog.");
+    }
 
     private static string CheckID(string id) =>
         !string.IsNullOrWhiteSpace(id) && id.Length <= CanvasStore.MaxItemIDLength
