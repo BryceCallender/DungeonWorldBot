@@ -2,6 +2,7 @@
 @using DungeonWorldBot.Dashboard.Models.Layout
 @inject Viewer Viewer
 @inject NavigationManager Nav
+@inject IHttpContextAccessor Http
 
 <header class="topbar">
     <a class="brand" href="">Sana Solem</a>
@@ -19,8 +20,8 @@
     </nav>
 
     @* Opens the palette (palette.js) to find any command, character or page; every command, without the script *@
-    <a class="do-anything @NavLinks.Active(_path == "actions")" href="actions" title="Find a command, character or page (⌘K)" data-palette-open>
-        <Icon Name="search" /><span>Do anything</span><kbd>⌘K</kbd>
+    <a class="do-anything @NavLinks.Active(_path == "actions")" href="actions" title="Find a command, character or page (@_paletteKeys)" data-palette-open>
+        <Icon Name="search" /><span>Do anything</span><kbd>@_paletteKeys</kbd>
     </a>
 
     <div class="viewer">
@@ -55,11 +56,20 @@
 @code {
     private string _path = "";
     private IReadOnlyList<NavSection> _menus = [];
+    private string _paletteKeys = "Ctrl K";
 
     protected override void OnParametersSet()
     {
         _path = NavLinks.PathOf(Nav);
         _menus = SiteNav.Menus(Viewer);
+        _paletteKeys = OnApple() ? "⌘K" : "Ctrl K";
+    }
+
+    // Apple's keyboards have ⌘ for the shortcut (palette.js takes either); everyone else has Ctrl
+    private bool OnApple()
+    {
+        var agent = Http.HttpContext?.Request.Headers.UserAgent.ToString() ?? "";
+        return agent.Contains("Macintosh") || agent.Contains("iPhone") || agent.Contains("iPad");
     }
 
     private RenderFragment Me =>

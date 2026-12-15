@@ -197,7 +197,10 @@
 #container[data-tool="erase"] { cursor: cell; }
 #container[data-tool="move"], #container.panning { cursor: grab; }
 #container[data-tool="text"] { cursor: text; }
-#container[data-tool="shape"] { cursor: crosshair; }
+#container[data-tool="shape"], #container[data-tool="fog"] { cursor: crosshair; }
+
+/* The fog's options are words rather than icons, so they're as wide as they need */
+.board-rail .fog-picker .tool { width: auto; padding: 0 .6rem; font-size: .8rem; }
 
 /* The kinds of shape, in a strip beside the Shape button, opened by clicking it (canvas.ts adds .open) */
 .shape-tool { position: relative; display: inline-flex; }
@@ -485,6 +488,7 @@
     .board-rail { overflow-y: auto; scrollbar-width: thin; }
     .shape-tool.open { grid-column: 1 / -1; flex-direction: column; align-items: center; gap: 6px; }
     .shape-tool.open .shape-picker { position: static; display: grid; grid-template-columns: repeat(2, 36px); gap: 6px; padding: 0; border: 0; box-shadow: none; }
+    .shape-tool.open .fog-picker { grid-template-columns: 1fr; }
 }
 
 /* On a phone: tools in a row above the board, tokens below it */

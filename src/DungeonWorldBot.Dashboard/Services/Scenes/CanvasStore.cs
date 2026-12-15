@@ -100,7 +100,8 @@ public class CanvasStore(CanvasContext db, TimeProvider time)
     public async Task<bool> MoveItemAsync(int canvasID, string itemID, double x, double y)
     {
         var item = await db.CanvasItems.FindAsync(canvasID, itemID);
-        if (item is null || JsonNode.Parse(item.Json) is not JsonObject root)
+        // Fog is never dragged; it's only drawn and cleared
+        if (item is null || item.Type == CanvasItemType.Fog || JsonNode.Parse(item.Json) is not JsonObject root)
             return false;
 
         var position = root["attrs"] as JsonObject ?? root;
@@ -122,6 +123,12 @@ public class CanvasStore(CanvasContext db, TimeProvider time)
     /// </summary>
     public Task<bool> IsLockedAsync(int canvasID, string itemID) =>
         db.CanvasItems.AnyAsync(i => i.CanvasID == canvasID && i.ID == itemID && i.AuthorID == EnemyTokens.AuthorID);
+
+    /// <summary>
+    /// Whether an item is fog of war, which only whoever runs the game may change or take away.
+    /// </summary>
+    public Task<bool> IsFogAsync(int canvasID, string itemID) =>
+        db.CanvasItems.AnyAsync(i => i.CanvasID == canvasID && i.ID == itemID && i.Type == CanvasItemType.Fog);
 
     /// <summary>
     /// Whether an item is a picture locked in place from its right-click menu, which has to be unlocked before it's

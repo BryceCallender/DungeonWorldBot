@@ -5,7 +5,7 @@ using static Microsoft.Playwright.Assertions;
 namespace DungeonWorldBot.Dashboard.UITests.Tests;
 
 /// <summary>
-/// Do anything (⌘K): finding a command, a character or a page by typing.
+/// Do anything (⌘K on a Mac, Ctrl+K elsewhere): finding a command, a character or a page by typing.
 /// </summary>
 public class PaletteTests(PlayerDashboard fixture) : PlayerTest(fixture)
 {

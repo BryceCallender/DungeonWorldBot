@@ -7,4 +7,9 @@ public enum CanvasItemType
     Text,
     Image,
     Shape,
+
+    /// <summary>
+    /// A patch of fog of war, or a hole cleared in it. Only whoever runs the game can add, change or remove it.
+    /// </summary>
+    Fog,
 }

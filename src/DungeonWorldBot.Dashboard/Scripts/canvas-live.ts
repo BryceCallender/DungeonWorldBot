@@ -30,7 +30,7 @@ export interface CanvasPerson {
     isDungeonMaster: boolean;
 }
 
-export type CanvasItemType = 'stroke' | 'token' | 'text' | 'image' | 'shape';
+export type CanvasItemType = 'stroke' | 'token' | 'text' | 'image' | 'shape' | 'fog';
 
 /** An item as the page draws it, like a Konva node's toObject(). */
 export type ItemJson = Record<string, unknown>;

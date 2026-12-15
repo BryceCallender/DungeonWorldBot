@@ -407,6 +407,58 @@
         move.click();
     });
 
+    // The filter box narrows the panel to the commands whose name, pick or description has what's typed, opening
+    // "Everything else" to show them and setting the stats, dice and fight aside meanwhile. Enter runs the first one
+    // left; Escape clears it before it closes anything.
+    const quickFilter = () => sheet()?.querySelector('[data-quick-filter]');
+
+    function filterQuick() {
+        const body = sheet()?.querySelector('[data-quick-body]');
+        if (!body) return;
+        const query = quickFilter()?.value.trim().toLowerCase() ?? '';
+        body.classList.toggle('filtering', !!query);
+
+        for (const command of body.querySelectorAll('button.command.runnable')) {
+            command.hidden = !!query && !`${command.textContent} ${command.title}`.toLowerCase().includes(query);
+        }
+        // A move step or command group with nothing left in it goes too, heading and all
+        for (const group of body.querySelectorAll('.guide-steps > li, [data-quick-group]')) {
+            group.hidden = !!query && !firstShown(group);
+        }
+
+        // Opened to show what matches, and folded again when cleared, unless it was open to begin with
+        const rest = body.querySelector('.quick-rest');
+        if (rest && query && !rest.open) {
+            rest.open = true;
+            rest.dataset.filterOpened = '';
+        } else if (rest && !query && 'filterOpened' in rest.dataset) {
+            rest.open = false;
+            delete rest.dataset.filterOpened;
+        }
+        if (rest) rest.hidden = !!query && !firstShown(rest);
+
+        const none = body.querySelector('[data-quick-none]');
+        if (none) none.hidden = !query || !!firstShown(body);
+    }
+
+    const firstShown = scope => scope.querySelector('button.command.runnable:not([hidden])');
+
+    document.addEventListener('input', e => {
+        if (e.target.matches('[data-quick-filter]')) filterQuick();
+    });
+
+    document.addEventListener('keydown', e => {
+        if (!e.target.matches('[data-quick-filter]')) return;
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            firstShown(sheet().querySelector('[data-quick-body]'))?.click();
+        } else if (e.key === 'Escape' && e.target.value) {
+            e.preventDefault();
+            e.target.value = '';
+            filterQuick();
+        }
+    });
+
     function numberMoves() {
         const moves = [...sheet().querySelectorAll('.play-moves button.command.runnable')].slice(0, 9);
         moves.forEach((move, i) => move.dataset.key = i + 1);
@@ -499,6 +551,7 @@
             const result = body.querySelector('[data-quick-result]');
             if (lastRoll && result) result.innerHTML = lastRoll;
             numberMoves();
+            filterQuick();
             return;
         }
         if (!retried) {

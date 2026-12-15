@@ -62,6 +62,23 @@
                     <button type="button" class="tool" data-shape="arrow" aria-pressed="false" title="Arrow" aria-label="Arrow"><Icon Name="arrow" /></button>
                 </span>
             </span>
+            @if (Viewer.CanRunGame)
+            {
+                @* Fog of war, only for whoever runs the game: solid for players, see-through for them. Its brushes and
+                   areas open beside it like the shapes do; the thickness buttons size the brush *@
+                <span class="shape-tool fog-tool">
+                    <button type="button" class="tool" data-tool="fog" aria-pressed="false" title="Fog of war (F); the thickness sets the brush" aria-label="Fog of war"><Icon Name="fog" /></button>
+                    <span class="shape-picker fog-picker" role="group" aria-label="Fog">
+                        <button type="button" class="tool on" data-fog="hide-brush" aria-pressed="true" title="Paint fog over the board">Hide</button>
+                        <button type="button" class="tool" data-fog="reveal-brush" aria-pressed="false" title="Wipe fog away">Reveal</button>
+                        <button type="button" class="tool" data-fog="hide-rect" aria-pressed="false" title="Drag out a box of fog">Hide area</button>
+                        <button type="button" class="tool" data-fog="reveal-rect" aria-pressed="false" title="Drag out a box to clear">Reveal area</button>
+                        <button type="button" class="tool" data-fog-all="hide" title="Cover the whole board in fog">Fog all</button>
+                        <button type="button" class="tool" data-fog-all="clear" title="Take all the fog away">Clear</button>
+                        <button type="button" class="tool" data-pick="hidden" title="Add a picture or map already under fog, which goes wherever it does">Hidden picture</button>
+                    </span>
+                </span>
+            }
             <button type="button" class="tool" data-pick="board" title="Add a picture or map (or drop or paste one)" aria-label="Add a picture"><Icon Name="image" /></button>
 
             <hr />

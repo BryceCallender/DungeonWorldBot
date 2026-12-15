@@ -63,7 +63,17 @@
 .do-anything:hover, .do-anything.active { border-color: var(--accent); color: var(--text); }
 .do-anything ::deep .icon { width: 15px; height: 15px; }
 .do-anything span { flex: 1; }
-.do-anything kbd { padding: 0 .3rem; border: 1px solid #ff8a3a44; border-radius: 5px; font: .7rem ui-monospace, "SF Mono", Menlo, monospace; }
+/* The same centred box as the palette's own keys (CommandPalette.razor.css), so ⌘ sits level with the K */
+.do-anything kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 1.3rem;
+    padding: 0 .35rem;
+    border: 1px solid #ff8a3a44;
+    border-radius: 5px;
+    font: .7rem/1 ui-monospace, "SF Mono", Menlo, monospace;
+}
 
 main { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
 /* Scenes side by side want every bit of the width */
