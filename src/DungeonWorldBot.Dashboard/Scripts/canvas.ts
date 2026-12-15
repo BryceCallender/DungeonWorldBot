@@ -31,34 +31,49 @@ function visibleArea() {
     return { x: -stage.x() / scale, y: -stage.y() / scale, width: stage.width() / scale, height: stage.height() / scale };
 }
 
-// A square every 50 units, drawn only where you're looking, since there's no end to them. Gray at low opacity reads
-// on both the light and dark board. Lines stay 1px however far you zoom, and zoomed far out only every fifth one is
-// drawn, so the board doesn't turn into gray mush. Taking the thumbnail points it at the part being pictured instead.
+// A square every 50 units, drawn only where you're looking, since there's no end to them. The lines are the theme's
+// text color, faint, so they read the same on the light and dark board; every fifth is a little stronger, so distances
+// can be counted at a glance. Lines stay 1px however far you zoom, and zoomed far out only the strong ones are drawn,
+// so the board doesn't turn into mush. Taking the thumbnail points it at the part being pictured instead.
 const GRID_SIZE = 50;
-const surface = getComputedStyle(container).getPropertyValue('--surface').trim() || '#ffffff';
-let gridArea: { x: number; y: number; width: number; height: number } | null = null;
+const GRID_MAJOR = GRID_SIZE * 5;
+type Area = { x: number; y: number; width: number; height: number };
+let gridArea: Area | null = null;
+
+function gridLines(context: Konva.Context, area: Area, step: number) {
+    context.beginPath();
+    for (let x = Math.ceil(area.x / step) * step; x <= area.x + area.width; x += step) {
+        context.moveTo(x, area.y);
+        context.lineTo(x, area.y + area.height);
+    }
+    for (let y = Math.ceil(area.y / step) * step; y <= area.y + area.height; y += step) {
+        context.moveTo(area.x, y);
+        context.lineTo(area.x + area.width, y);
+    }
+    context.stroke();
+}
+
 grid.add(new Konva.Shape({
     sceneFunc: context => {
         const area = gridArea ?? visibleArea();
         const scale = stage.scaleX();
-        context.fillStyle = surface;
+        context.fillStyle = themeColor('--surface', '#ffffff');
         context.fillRect(area.x, area.y, area.width, area.height);
 
-        const step = GRID_SIZE * scale < 10 ? GRID_SIZE * 5 : GRID_SIZE;
-        context.beginPath();
-        for (let x = Math.ceil(area.x / step) * step; x <= area.x + area.width; x += step) {
-            context.moveTo(x, area.y);
-            context.lineTo(x, area.y + area.height);
-        }
-        for (let y = Math.ceil(area.y / step) * step; y <= area.y + area.height; y += step) {
-            context.moveTo(area.x, y);
-            context.lineTo(area.x + area.width, y);
-        }
-        context.strokeStyle = 'rgba(128,128,128,0.18)';
+        context.strokeStyle = themeColor('--text', '#808080');
         context.lineWidth = 1 / scale;
-        context.stroke();
+        if (GRID_SIZE * scale >= 10) {
+            context.globalAlpha = .06;
+            gridLines(context, area, GRID_SIZE);
+        }
+        context.globalAlpha = .13;
+        gridLines(context, area, GRID_MAJOR);
+        context.globalAlpha = 1;
     },
 }));
+
+// The theme's colors are read as the board draws, so switching between light and dark mode just needs a redraw
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => stage.batchDraw());
 
 // ---- Pan and zoom --------------------------------------------------------------------------------------------------
 
@@ -901,14 +916,22 @@ const transformer = new Konva.Transformer({
     keepRatio: true,
     rotateEnabled: false,
     enabledAnchors: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
-    anchorSize: 9,
-    anchorCornerRadius: 2,
-    borderStroke: '#7F77DD',
-    anchorStroke: '#7F77DD',
+    anchorSize: 10,
+    anchorCornerRadius: 3,
+    anchorStrokeWidth: 1.5,
+    borderStrokeWidth: 1.5,
     // Not smaller than readable
     boundBoxFunc: (old, next) => (next.height < 10 ? old : next),
 });
 handles.add(transformer);
+
+// In the theme's accent, like the tool that's on, with the handles filled in the board's own color
+function themeTransformer() {
+    const accent = themeColor('--accent', '#c2410c');
+    transformer.borderStroke(accent).anchorStroke(accent).anchorFill(themeColor('--surface', '#ffffff'));
+}
+themeTransformer();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeTransformer);
 
 const selected = () => transformer.nodes()[0] ?? null;
 const isToken = (node: Konva.Node) => node.getLayer() === tokens;
@@ -1509,6 +1532,58 @@ function placeToken(x: number, y: number, picture?: string, name = window.prompt
     remember('added', token);
 }
 
+// Tokens, and the badges on them, cast a soft shadow so they stand up off the maps and drawings under them. It's on the
+// layers' own canvases rather than the tokens, so it isn't saved with them, isn't in the thumbnail, and stays the same
+// size however far you zoom.
+for (const layer of [tokens, badges]) layer.getNativeCanvasElement().style.filter = 'drop-shadow(0 2px 3px rgb(0 0 0 / .4))';
+
+// Tokens only show initials, so pointing at one shows its whole name in a tag under it, the same size on screen
+// however far you're zoomed. It follows the token as it's dragged or shaken (see placeNameTag).
+const nameTag = new Konva.Label({ visible: false, listening: false });
+nameTag.add(new Konva.Tag({ cornerRadius: 6, pointerDirection: 'up', pointerWidth: 10, pointerHeight: 5 }));
+nameTag.add(new Konva.Text({ fontSize: 13, fontStyle: 'bold', fontFamily: 'system-ui, sans-serif', padding: 5 }));
+effects.add(nameTag);
+let namedToken: Konva.Node | null = null;
+
+// The token a pointer is over: the whole token, not the circle or initials inside it
+function tokenOf(node: Konva.Node) {
+    let token: Konva.Node | null = node;
+    while (token && token.getParent() !== tokens) token = token.getParent();
+    return token;
+}
+
+function placeNameTag() {
+    if (!namedToken?.getLayer()) return hideNameTag();
+    const box = namedToken.getClientRect({ relativeTo: tokens });
+    const scale = 1 / stage.scaleX();
+    nameTag.scale({ x: scale, y: scale });
+    nameTag.position({ x: box.x + box.width / 2, y: box.y + box.height + 4 * scale });
+    effects.batchDraw();
+}
+
+function showNameTag(token: Konva.Node) {
+    namedToken = token;
+    // Dark on the light board and light on the dark one, like a tooltip
+    nameTag.getTag().fill(themeColor('--text', '#1f1d1a'));
+    nameTag.getText().fill(themeColor('--surface', '#ffffff')).text(token.name() || 'Token');
+    nameTag.visible(true);
+    placeNameTag();
+}
+
+function hideNameTag() {
+    namedToken = null;
+    if (!nameTag.visible()) return;
+    nameTag.visible(false);
+    effects.batchDraw();
+}
+
+tokens.on('mouseover', e => {
+    const token = tokenOf(e.target);
+    if (token && !token.isDragging()) showNameTag(token);
+});
+tokens.on('mouseout', hideNameTag);
+tokens.on('draw', () => { if (namedToken) placeNameTag(); });
+
 // Others see a dragged token or text move about 12 times a second; where it's dropped is always sent
 let lastMove = 0;
 // Where it was picked up from, for undo
@@ -1689,8 +1764,9 @@ function showBadges() {
         let label = badgeFor.get(token);
         if (!label) {
             label = new Konva.Label();
-            label.add(new Konva.Tag({ fill: themeColor('--surface', '#1c1714'), stroke: themeColor('--border', '#3a2e27'), strokeWidth: 1, cornerRadius: 999, shadowColor: 'black', shadowBlur: 4, shadowOpacity: .35 }));
+            label.add(new Konva.Tag({ strokeWidth: 1, cornerRadius: 999, shadowColor: 'black', shadowBlur: 4, shadowOpacity: .35 }));
             label.add(new Konva.Text({ fontSize: 15, padding: 3, fontFamily: 'system-ui, sans-serif' }));
+            themeBadge(label);
             badges.add(label);
             badgeFor.set(token, label);
         }
@@ -1698,6 +1774,15 @@ function showBadges() {
     }
     placeBadges();
 }
+
+// A pill in the board's own colors, so the icons sit on the light board as well as the dark one
+function themeBadge(label: Konva.Label) {
+    label.getTag().fill(themeColor('--surface', '#1c1714')).stroke(themeColor('--border', '#3a2e27'));
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    for (const label of badgeFor.values()) themeBadge(label);
+    badges.batchDraw();
+});
 
 // Over each token's top right edge, the same size on screen however far you're zoomed
 function placeBadges() {

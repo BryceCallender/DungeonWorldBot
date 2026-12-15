@@ -41,7 +41,7 @@
 
     document.addEventListener('click', async e => {
         const button = e.target.closest('[data-run-command]');
-        if (!button) return;
+        if (!button || button.disabled) return;
         // Whoever the button says, else whoever's acting: the Actions page's pick, the signed-in viewer, or with
         // sign-in off the Play panel's pick, as for the rulebook's Roll buttons
         const as = button.dataset.runAs || document.querySelector('[data-act-as]')?.value || dialog().dataset.as || quickAs()?.value;
@@ -55,6 +55,8 @@
         const form = e.target.closest('[data-quick-dice]');
         if (!form) return;
         e.preventDefault();
+        // Enter in the dice box while something's still rolling (its button is off then too)
+        if (form.closest('[data-busy]')) return;
         const dice = form.elements.dice.value.trim();
         if (dice) await runNow('roll die', form.dataset.runAs, dice, false, {}, form);
     });
@@ -92,15 +94,29 @@
         for (const [name, value] of Object.entries(filled)) data.set(`o.${name}`, value);
 
         result.replaceChildren(el('p', { className: 'small', textContent: path.startsWith('roll ') ? 'Rolling…' : 'Asking the bot…' }));
-        const status = await ask('api/commands/run', data, askEvery);
-        if (refresh && !status.error) {
-            menu = null;
-            await loadQuick();
-            return;
+        lockQuick(true);
+        try {
+            const status = await ask('api/commands/run', data, askEvery);
+            if (refresh && !status.error) {
+                menu = null;
+                await loadQuick();
+                return;
+            }
+            result.replaceChildren();
+            if (status.error) result.append(el('p', { className: 'form-error', textContent: status.error }));
+            if (status.html) result.insertAdjacentHTML('beforeend', status.html);
+        } finally {
+            lockQuick(false);
         }
-        result.replaceChildren();
-        if (status.error) result.append(el('p', { className: 'form-error', textContent: status.error }));
-        if (status.html) result.insertAdjacentHTML('beforeend', status.html);
+    }
+
+    // While the bot answers one thing from the Play panel, the panel's buttons are off, so a second click (or an
+    // impatient double click) can't roll again or spend twice before the first has come back
+    function lockQuick(locked) {
+        const body = sheet()?.querySelector('[data-quick-body]');
+        if (!body) return;
+        body.toggleAttribute('data-busy', locked);
+        for (const button of body.querySelectorAll('[data-run-command], [data-quick-dice] button')) button.disabled = locked;
     }
 
     // The Play panel's result spot in the button's own section, else the one under the dice
